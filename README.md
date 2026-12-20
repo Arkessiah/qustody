@@ -40,4 +40,4 @@ The test vectors in `contracts/mldsa-probe/test-vectors/` come from a fixed publ
 
 ## License
 
-To be decided before submission.
+Apache License 2.0. See [LICENSE](LICENSE).

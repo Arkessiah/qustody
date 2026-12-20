@@ -8,5 +8,6 @@
   "packageManager": "pnpm@12.23.0",
   "dependencies": {
     "@noble/post-quantum": "0.8.0"
-  }
+  },
+  "license": "Apache-2.0"
 }
