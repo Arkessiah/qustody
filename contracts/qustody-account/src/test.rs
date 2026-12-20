@@ -1,0 +1,194 @@
+#![cfg(test)]
+//! Signatures come from `client/scripts/gen-account-vectors.mjs` (@noble/post-quantum),
+//! so `__check_auth` is tested against an independent ML-DSA implementation.
+
+extern crate std;
+
+use super::*;
+use soroban_sdk::{
+    testutils::{Address as _, AuthorizedFunction, AuthorizedInvocation, MockAuth, MockAuthInvoke},
+    vec, Address, BytesN, Env, IntoVal, Symbol,
+};
+
+const PAYLOAD: &[u8] = include_bytes!("../test-vectors/payload.bin");
+const PK65_A: &[u8] = include_bytes!("../test-vectors/mldsa65.a.pk.bin");
+const SIG65_A: &[u8] = include_bytes!("../test-vectors/mldsa65.a.sig.bin");
+const SIG65_A_WRONGCTX: &[u8] = include_bytes!("../test-vectors/mldsa65.a.wrongctx.sig.bin");
+const PK65_B: &[u8] = include_bytes!("../test-vectors/mldsa65.b.pk.bin");
+const SIG65_B: &[u8] = include_bytes!("../test-vectors/mldsa65.b.sig.bin");
+const PK87_A: &[u8] = include_bytes!("../test-vectors/mldsa87.a.pk.bin");
+const SIG87_A: &[u8] = include_bytes!("../test-vectors/mldsa87.a.sig.bin");
+
+fn fixed<const N: usize>(env: &Env, b: &[u8]) -> BytesN<N> {
+    BytesN::from_array(env, &b.try_into().expect("vector has the wrong length"))
+}
+
+fn key65(env: &Env, pk: &[u8]) -> PqKey {
+    PqKey::MlDsa65(fixed(env, pk))
+}
+
+fn sig65(env: &Env, sig: &[u8]) -> PqSignature {
+    PqSignature::MlDsa65(fixed(env, sig))
+}
+
+fn deploy(env: &Env, key: &PqKey) -> Address {
+    env.register(QustodyAccount, (key.clone(),))
+}
+
+/// Run `__check_auth` the way the host does, with a chosen payload and signature.
+fn check(env: &Env, account: &Address, payload: &[u8], sig: &PqSignature) -> Result<(), Result<Error, soroban_sdk::InvokeError>> {
+    env.try_invoke_contract_check_auth::<Error>(account, &fixed(env, payload), sig.into_val(env), &vec![env])
+}
+
+#[test]
+fn accepts_valid_mldsa65_signature() {
+    let env = Env::default();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    assert_eq!(check(&env, &account, PAYLOAD, &sig65(&env, SIG65_A)), Ok(()));
+}
+
+#[test]
+fn accepts_valid_mldsa87_signature() {
+    let env = Env::default();
+    let account = deploy(&env, &PqKey::MlDsa87(fixed(&env, PK87_A)));
+    let sig = PqSignature::MlDsa87(fixed(&env, SIG87_A));
+    assert_eq!(check(&env, &account, PAYLOAD, &sig), Ok(()));
+}
+
+#[test]
+fn rejects_tampered_signature() {
+    let env = Env::default();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    let mut bad: [u8; 3309] = SIG65_A.try_into().unwrap();
+    bad[1000] ^= 0x01;
+    let sig = PqSignature::MlDsa65(BytesN::from_array(&env, &bad));
+    assert!(check(&env, &account, PAYLOAD, &sig).is_err());
+}
+
+#[test]
+fn rejects_signature_over_another_payload() {
+    let env = Env::default();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    let mut other: [u8; 32] = PAYLOAD.try_into().unwrap();
+    other[0] ^= 0x01;
+    assert!(check(&env, &account, &other, &sig65(&env, SIG65_A)).is_err());
+}
+
+#[test]
+fn rejects_signature_made_for_another_context() {
+    // Valid ML-DSA signature by the right key over the right payload, but signed for a
+    // different purpose (FIPS 204 context): domain separation must reject it.
+    let env = Env::default();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    assert!(check(&env, &account, PAYLOAD, &sig65(&env, SIG65_A_WRONGCTX)).is_err());
+}
+
+#[test]
+fn rejects_signature_from_another_key() {
+    let env = Env::default();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    assert!(check(&env, &account, PAYLOAD, &sig65(&env, SIG65_B)).is_err());
+}
+
+#[test]
+fn rejects_level_mismatch() {
+    let env = Env::default();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    let sig = PqSignature::MlDsa87(fixed(&env, SIG87_A));
+    assert_eq!(check(&env, &account, PAYLOAD, &sig), Err(Ok(Error::LevelMismatch)));
+}
+
+#[test]
+fn rotate_key_without_any_authorization_fails() {
+    let env = Env::default();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    let client = QustodyAccountClient::new(&env, &account);
+    assert!(client.try_rotate_key(&key65(&env, PK65_B)).is_err());
+    assert_eq!(client.key(), key65(&env, PK65_A));
+}
+
+#[test]
+fn classical_address_cannot_rotate_key() {
+    // A classical account (the deployer, an operator, anyone) authorizing the call is not
+    // enough: only the account itself, i.e. its ML-DSA key, can rotate.
+    let env = Env::default();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    let client = QustodyAccountClient::new(&env, &account);
+    let classical = Address::generate(&env);
+    let new_key = key65(&env, PK65_B);
+    env.mock_auths(&[MockAuth {
+        address: &classical,
+        invoke: &MockAuthInvoke {
+            contract: &account,
+            fn_name: "rotate_key",
+            args: (new_key.clone(),).into_val(&env),
+            sub_invokes: &[],
+        },
+    }]);
+    assert!(client.try_rotate_key(&new_key).is_err());
+    assert_eq!(client.key(), key65(&env, PK65_A));
+}
+
+#[test]
+fn classical_address_cannot_upgrade() {
+    let env = Env::default();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    let client = QustodyAccountClient::new(&env, &account);
+    let classical = Address::generate(&env);
+    let hash = BytesN::from_array(&env, &[7u8; 32]);
+    env.mock_auths(&[MockAuth {
+        address: &classical,
+        invoke: &MockAuthInvoke {
+            contract: &account,
+            fn_name: "upgrade",
+            args: (hash.clone(),).into_val(&env),
+            sub_invokes: &[],
+        },
+    }]);
+    assert!(client.try_upgrade(&hash).is_err());
+}
+
+#[test]
+fn rotation_requires_exactly_the_accounts_own_authorization() {
+    // mock_all_auths records which addresses had to authorize; the only one must be the
+    // account itself, whose authorization can only come from its ML-DSA key.
+    let env = Env::default();
+    env.mock_all_auths();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    let client = QustodyAccountClient::new(&env, &account);
+    let new_key = key65(&env, PK65_B);
+    client.rotate_key(&new_key);
+    assert_eq!(
+        env.auths(),
+        std::vec![(
+            account.clone(),
+            AuthorizedInvocation {
+                function: AuthorizedFunction::Contract((
+                    account.clone(),
+                    Symbol::new(&env, "rotate_key"),
+                    (new_key.clone(),).into_val(&env),
+                )),
+                sub_invocations: std::vec![],
+            }
+        )]
+    );
+    assert_eq!(client.key(), new_key);
+}
+
+#[test]
+fn upgrade_without_any_authorization_fails() {
+    let env = Env::default();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    let client = QustodyAccountClient::new(&env, &account);
+    assert!(client.try_upgrade(&BytesN::from_array(&env, &[7u8; 32])).is_err());
+}
+
+#[test]
+fn after_rotation_only_the_new_key_signs() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    QustodyAccountClient::new(&env, &account).rotate_key(&key65(&env, PK65_B));
+    assert!(check(&env, &account, PAYLOAD, &sig65(&env, SIG65_A)).is_err(), "old key must stop working");
+    assert_eq!(check(&env, &account, PAYLOAD, &sig65(&env, SIG65_B)), Ok(()));
+}
