@@ -1,0 +1,24 @@
+# OS
+.DS_Store
+._*
+.AppleDouble
+.Spotlight-V100
+.Trashes
+
+# Local notes and logs
+BCK/
+logs/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Build output and dependencies
+target/
+node_modules/
+dist/
+.next/
+test_snapshots/

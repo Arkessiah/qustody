@@ -1,0 +1,15 @@
+#!/bin/sh
+# Bloquea el commit si el diff añade términos de una lista privada.
+# La lista vive FUERA del repo (no se publica): ~/.config/qustody/denylist,
+# un patrón por línea (expresión regular extendida, sin distinguir mayúsculas).
+list="${QUSTODY_DENYLIST:-$HOME/.config/qustody/denylist}"
+if [ ! -s "$list" ]; then
+  echo "pre-commit: falta la lista privada $list; commit bloqueado." >&2
+  exit 1
+fi
+hits=$(git diff --cached -U0 --no-color | grep '^+' | grep -v '^+++' | grep -i -E -f "$list" || true)
+names=$(git diff --cached --name-only | grep -i -E -f "$list" || true)
+if [ -n "$hits$names" ]; then
+  echo "pre-commit: el cambio contiene términos de la lista privada; revísalo." >&2
+  exit 1
+fi
