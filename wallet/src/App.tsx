@@ -9,9 +9,11 @@ import {
   deployAccount,
   fundWithFriendbot,
   latestLedger,
-  transferXlm,
-  xlmBalance,
+  tokenBalance,
+  transferToken,
+  TransferRefused,
 } from './lib/chain';
+import type { TokenCode } from './lib/config';
 import { COPY, type Lang } from './lib/i18n';
 import { forgetVault, hasVault, keyFromSeed, openVault, toHex, type MlDsaKey } from './lib/vault';
 
@@ -21,7 +23,7 @@ interface Wallet {
   key: MlDsaKey;
   account: string;
   exists: boolean;
-  balance: bigint | null;
+  balances: Record<TokenCode, bigint> | null;
   deployTx?: string;
 }
 
@@ -42,7 +44,8 @@ function toStroops(xlm: string): bigint {
   return BigInt(m[1]) * STROOPS + BigInt((m[2] ?? '').padEnd(7, '0'));
 }
 
-function formatXlm(stroops: bigint): string {
+/** Two decimals for display; both assets have 7. */
+function formatAmount(stroops: bigint): string {
   const whole = stroops / STROOPS;
   const frac = (stroops % STROOPS).toString().padStart(7, '0').slice(0, 2);
   return `${whole.toLocaleString('en-US')}.${frac}`;
@@ -57,7 +60,8 @@ export function App() {
   const [ledger, setLedger] = useState<number | null>(null);
   const [busy, setBusy] = useState<'' | 'fund' | 'activate' | 'send'>('');
   const [toast, setToast] = useState('');
-  const [sendOpen, setSendOpen] = useState(false);
+  const [panel, setPanel] = useState<'' | 'send' | 'receive'>('');
+  const [asset, setAsset] = useState<TokenCode>('XLM');
   const [to, setTo] = useState('');
   const [amount, setAmount] = useState('5');
   const [attacker, setAttacker] = useState(false);
@@ -94,20 +98,26 @@ export function App() {
   const [error, setError] = useState('');
   const fail = (e: unknown) => {
     console.error(e);
+    if (e instanceof TransferRefused) return setError(t.errors[e.reason]);
     // The RPC client rejects with plain {code, message} objects, not Errors.
     const message = e instanceof Error ? e.message : ((e as { message?: string })?.message ?? String(e));
     setError(`${t.errors.generic} ${message}`);
   };
 
   const refresh = useCallback(async (w: Wallet) => {
-    const [exists, balance] = await Promise.all([accountExists(w.account), xlmBalance(w.account).catch(() => 0n)]);
-    setWallet((prev) => (prev && prev.account === w.account ? { ...prev, exists, balance } : prev));
+    const [exists, xlm, usdc] = await Promise.all([
+      accountExists(w.account),
+      tokenBalance('XLM', w.account).catch(() => 0n),
+      tokenBalance('USDC', w.account).catch(() => 0n),
+    ]);
+    const balances = { XLM: xlm, USDC: usdc };
+    setWallet((prev) => (prev && prev.account === w.account ? { ...prev, exists, balances } : prev));
   }, []);
 
   async function enter(seed: Uint8Array) {
     const key = keyFromSeed(seed);
     const account = await accountAddress(key.publicKey);
-    const w: Wallet = { key, account, exists: false, balance: null };
+    const w: Wallet = { key, account, exists: false, balances: null };
     setWallet(w);
     setScreen('wallet');
     refresh(w).catch(fail);
@@ -180,7 +190,8 @@ export function App() {
     stepMode.current = true;
     openProcess();
     try {
-      await transferXlm({
+      await transferToken({
+        token: asset,
         key: wallet.key,
         account: wallet.account,
         to: to.trim(),
@@ -300,7 +311,8 @@ export function App() {
             <p className="kicker">{t.kicker}</p>
             <h1>{t.headline}</h1>
             <div className="balance">
-              <strong>{wallet.balance === null ? '—' : `${formatXlm(wallet.balance)} XLM`}</strong>
+              <strong>{wallet.balances === null ? '—' : `${formatAmount(wallet.balances.XLM)} XLM`}</strong>
+              <span className="balance-second">{wallet.balances === null ? '' : `${formatAmount(wallet.balances.USDC)} USDC`}</span>
               <span className="address">
                 <code title={wallet.account}>{short(wallet.account)}</code>
                 <button
@@ -315,7 +327,7 @@ export function App() {
             {!wallet.exists && <p className="note">{t.notDeployed}</p>}
             <div className="actions">
               {wallet.exists ? (
-                <button type="button" className="btn primary" disabled={!!busy} onClick={() => setSendOpen(!sendOpen)}>
+                <button type="button" className="btn primary" disabled={!!busy} aria-expanded={panel === 'send'} onClick={() => setPanel(panel === 'send' ? '' : 'send')}>
                   {t.send}
                 </button>
               ) : (
@@ -323,6 +335,9 @@ export function App() {
                   {busy === 'activate' ? t.activating : t.activate}
                 </button>
               )}
+              <button type="button" className="btn" aria-expanded={panel === 'receive'} onClick={() => setPanel(panel === 'receive' ? '' : 'receive')}>
+                {t.receive}
+              </button>
               <button type="button" className="btn" disabled={!!busy} onClick={fund}>
                 {busy === 'fund' ? t.funding : t.getXlm}
               </button>
@@ -330,8 +345,25 @@ export function App() {
                 {t.watch}
               </button>
             </div>
-            {sendOpen && wallet.exists && (
+            {panel === 'receive' && (
+              <div className="panel">
+                <h2 className="panel-title">{t.receivePanel.title}</h2>
+                <p className="seed">{wallet.account}</p>
+                <p className="note">{t.receivePanel.body}</p>
+              </div>
+            )}
+            {panel === 'send' && wallet.exists && (
               <form className="panel" onSubmit={send}>
+                <fieldset className="assets">
+                  <legend>{t.sendForm.asset}</legend>
+                  {(['XLM', 'USDC'] as const).map((code) => (
+                    <label key={code}>
+                      <input type="radio" name="asset" value={code} checked={asset === code} onChange={() => setAsset(code)} />
+                      {code}
+                      {wallet.balances && <small>{formatAmount(wallet.balances[code])}</small>}
+                    </label>
+                  ))}
+                </fieldset>
                 <div className="field">
                   <label htmlFor="to">{t.sendForm.to}</label>
                   <input id="to" required spellCheck={false} autoComplete="off" value={to} onChange={(e) => setTo(e.target.value)} />

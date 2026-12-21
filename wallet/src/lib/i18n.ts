@@ -22,6 +22,8 @@ interface Copy {
   copy: string;
   copied: string;
   send: string;
+  receive: string;
+  receivePanel: { title: string; body: string };
   getXlm: string;
   activate: string;
   activating: string;
@@ -44,7 +46,7 @@ interface Copy {
     continue: string;
   };
   unlock: { title: string; password: string; go: string; wrong: string; forget: string; forgetConfirm: string };
-  sendForm: { to: string; amount: string; go: string; attacker: string; attackerHint: string };
+  sendForm: { asset: string; to: string; amount: string; go: string; attacker: string; attackerHint: string };
   process: {
     title: string;
     lead: string;
@@ -77,7 +79,7 @@ interface Copy {
     explorer: string;
   };
   bars: { classicKey: string; pqKey: string; classicSig: string; pqSig: string };
-  errors: { generic: string; relay: string };
+  errors: { generic: string; relay: string; balance: string; trustline: string };
 }
 
 const en: Copy = {
@@ -92,6 +94,11 @@ const en: Copy = {
   copy: 'Copy address',
   copied: 'Copied',
   send: 'Send',
+  receive: 'Receive',
+  receivePanel: {
+    title: 'Your address',
+    body: 'Send XLM or USDC here from any Stellar wallet. A contract address needs no trustline, so USDC arrives without setting anything up.',
+  },
   getXlm: 'Get 10,000 test XLM',
   activate: 'Activate account',
   activating: 'Activating…',
@@ -122,8 +129,9 @@ const en: Copy = {
     forgetConfirm: 'This deletes the encrypted key from this browser. Without the recovery seed the account is lost. Continue?',
   },
   sendForm: {
+    asset: 'Asset',
     to: 'Destination (G… or C…)',
-    amount: 'Amount (XLM)',
+    amount: 'Amount',
     go: 'Sign and send',
     attacker: 'Try it as an attacker',
     attackerHint: 'Signs with a different ML-DSA key, as someone without yours would. The network refuses it and no fee is spent.',
@@ -157,7 +165,7 @@ const en: Copy = {
     {
       title: 'Exactly what you authorize',
       short: 'Payload',
-      body: 'The network says which calls need your approval: here, the XLM contract moving funds out of your account. That call, the network id, a single-use nonce and an expiry ledger are hashed into 32 bytes.',
+      body: 'The network says which calls need your approval: here, the token contract (XLM or USDC) moving funds out of your account. That call, the network id, a single-use nonce and an expiry ledger are hashed into 32 bytes.',
       why: 'The signature covers this hash and nothing else, so it cannot be replayed on another network, reused after it expires, or bent to a different amount or destination.',
     },
     {
@@ -205,6 +213,8 @@ const en: Copy = {
   errors: {
     generic: 'Something went wrong:',
     relay: 'The relayer did not accept the transaction. Try again in a minute.',
+    balance: 'Not enough balance for that amount.',
+    trustline: 'That G… account has no trustline for this asset, so it cannot receive it. Contract (C…) addresses need none.',
   },
 };
 
@@ -220,6 +230,11 @@ const es: Copy = {
   copy: 'Copiar dirección',
   copied: 'Copiada',
   send: 'Enviar',
+  receive: 'Recibir',
+  receivePanel: {
+    title: 'Tu dirección',
+    body: 'Envía aquí XLM o USDC desde cualquier wallet de Stellar. Una dirección de contrato no necesita trustline, así que el USDC llega sin configurar nada.',
+  },
   getXlm: 'Recibir 10.000 XLM de prueba',
   activate: 'Activar cuenta',
   activating: 'Activando…',
@@ -250,8 +265,9 @@ const es: Copy = {
     forgetConfirm: 'Esto borra la clave cifrada de este navegador. Sin la semilla de recuperación, la cuenta se pierde. ¿Seguir?',
   },
   sendForm: {
+    asset: 'Activo',
     to: 'Destino (G… o C…)',
-    amount: 'Cantidad (XLM)',
+    amount: 'Cantidad',
     go: 'Firmar y enviar',
     attacker: 'Probar como atacante',
     attackerHint: 'Firma con otra clave ML-DSA, como haría alguien que no tiene la tuya. La red la rechaza y no se gasta comisión.',
@@ -285,7 +301,7 @@ const es: Copy = {
     {
       title: 'Exactamente lo que autorizas',
       short: 'Payload',
-      body: 'La red indica qué llamadas necesitan tu permiso: aquí, el contrato de XLM sacando fondos de tu cuenta. Esa llamada, el identificador de red, un nonce de un solo uso y un ledger de caducidad se resumen en 32 bytes.',
+      body: 'La red indica qué llamadas necesitan tu permiso: aquí, el contrato del token (XLM o USDC) sacando fondos de tu cuenta. Esa llamada, el identificador de red, un nonce de un solo uso y un ledger de caducidad se resumen en 32 bytes.',
       why: 'La firma cubre ese hash y nada más: no se puede repetir en otra red, reutilizar cuando caduca ni torcer hacia otra cantidad u otro destino.',
     },
     {
@@ -333,6 +349,8 @@ const es: Copy = {
   errors: {
     generic: 'Algo ha fallado:',
     relay: 'El relayer no aceptó la transacción. Prueba otra vez en un minuto.',
+    balance: 'No hay saldo suficiente para esa cantidad.',
+    trustline: 'Esa cuenta G… no tiene trustline de este activo, así que no puede recibirlo. Las direcciones de contrato (C…) no la necesitan.',
   },
 };
 

@@ -185,6 +185,58 @@ h1 {
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
+.balance-second {
+  font-size: 1.25rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.panel-title {
+  font-size: var(--step-1);
+}
+.assets {
+  border: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.assets legend {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  color: var(--ink-2);
+  margin-bottom: 6px;
+}
+.assets label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  border: 1.5px solid var(--ink-2);
+  border-radius: 999px;
+  padding: 7px 14px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.assets label:has(input:checked) {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+.assets label:has(input:focus-visible) {
+  outline: 2px solid var(--intaglio);
+  outline-offset: 2px;
+}
+.assets input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.assets small {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  opacity: 0.8;
+}
 .address {
   display: flex;
   align-items: center;

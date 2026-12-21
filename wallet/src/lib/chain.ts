@@ -24,7 +24,8 @@ import {
   NETWORK_PASSPHRASE,
   RELAY_PATH,
   RPC_URL,
-  XLM_SAC,
+  TOKENS,
+  type TokenCode,
 } from './config';
 import type { MlDsaKey } from './vault';
 
@@ -87,8 +88,8 @@ export async function accountExists(account: string): Promise<boolean> {
   return !rpc.Api.isSimulationError(sim);
 }
 
-export async function xlmBalance(account: string): Promise<bigint> {
-  return BigInt(await read<bigint | number>(invoke(XLM_SAC, 'balance', [new Address(account).toScVal()])));
+export async function tokenBalance(token: TokenCode, account: string): Promise<bigint> {
+  return BigInt(await read<bigint | number>(invoke(TOKENS[token], 'balance', [new Address(account).toScVal()])));
 }
 
 /** Testnet only: friendbot sends 10,000 test XLM, and it accepts contract addresses. */
@@ -163,11 +164,12 @@ export interface TransferStages {
 }
 
 /**
- * Move XLM out of the custody account. With `attacker` set, the payload is signed by a fresh
+ * Move XLM or USDC out of the custody account. With `attacker` set, the payload is signed by a fresh
  * random ML-DSA key instead of the account's: the network rejects it at verification and
  * nothing is submitted. Each callback may wait (step-by-step mode) before the flow goes on.
  */
-export async function transferXlm(opts: {
+export async function transferToken(opts: {
+  token: TokenCode;
   key: MlDsaKey;
   account: string;
   to: string;
@@ -176,10 +178,11 @@ export async function transferXlm(opts: {
   stages: TransferStages;
 }): Promise<void> {
   const { key, account, to, stroops, attacker, stages } = opts;
+  const sac = TOKENS[opts.token];
   const args = [new Address(account).toScVal(), new Address(to).toScVal(), nativeToScVal(stroops, { type: 'i128' })];
 
-  const recording = await simulate(invoke(XLM_SAC, 'transfer', args));
-  if (rpc.Api.isSimulationError(recording)) throw new Error(recording.error);
+  const recording = await simulate(invoke(sac, 'transfer', args));
+  if (rpc.Api.isSimulationError(recording)) throw explain(recording.error);
   const entries = recording.result?.auth ?? [];
   const ours = entries.find((e) => credentialAddress(e) === account);
   if (!ours) throw new Error('the network did not ask this account to authorize the transfer');
@@ -211,7 +214,7 @@ export async function transferXlm(opts: {
 
   // Enforcing simulation runs the account's __check_auth with the real signature: the same
   // host code validators run, so this is where a wrong key is turned away.
-  const enforcing = await simulate(invoke(XLM_SAC, 'transfer', args, auth));
+  const enforcing = await simulate(invoke(sac, 'transfer', args, auth));
   if (rpc.Api.isSimulationError(enforcing)) {
     await stages.onVerify({ accepted: false, error: enforcing.error });
     return;
@@ -219,7 +222,22 @@ export async function transferXlm(opts: {
   const instructions = Number(enforcing.transactionData.build().resources.instructions);
   await stages.onVerify({ accepted: true, instructions });
 
-  await stages.onSettled(await relay(invoke(XLM_SAC, 'transfer', args), auth));
+  await stages.onSettled(await relay(invoke(sac, 'transfer', args), auth));
+}
+
+/** A transfer the token contract refused for a reason the sender can fix. */
+export class TransferRefused extends Error {
+  constructor(readonly reason: 'balance' | 'trustline') {
+    super(reason);
+  }
+}
+
+// Stellar Asset Contract errors: 10 = BalanceError, 13 = TrustlineMissingError.
+function explain(error: string): Error {
+  const code = error.match(/Error\(Contract, #(\d+)\)/)?.[1];
+  if (code === '10') return new TransferRefused('balance');
+  if (code === '13') return new TransferRefused('trustline');
+  return new Error(error);
 }
 
 function credentialAddress(entry: xdr.SorobanAuthorizationEntry): string | null {
