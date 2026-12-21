@@ -4,7 +4,7 @@ Post-quantum custody accounts for tokenized assets on Stellar.
 
 Every Stellar `G…` address is an Ed25519 public key, so the key behind every classic account is already public. A quantum computer able to run Shor's algorithm could derive the private key from it and move the funds. Qustody is a Soroban smart account whose authority is an **ML-DSA** key (FIPS 204, lattice-based), verified on-chain with the native host functions added in Protocol 30 (CAP-87).
 
-**Status: work in progress (Stellar Hacks: Full Orbit, December 2026).** This README says exactly what is finished; anything not listed here is not built yet.
+**Status: work in progress (Stellar Hacks: Full Orbit, December 2026).** This README says exactly what is finished; anything not listed here is not built yet. Hosting the wallet publicly is still pending.
 
 ## The custody account works on testnet
 
@@ -25,6 +25,32 @@ Whoever submits the transaction (a classic account or a relayer) only pays the f
 
 - Factory [`CBRHYWZG5ZVTT6DF6HLFLBZKYZN6W2JKBA4WSDT7X3LVMASJ47MKK673`](https://stellar.expert/explorer/testnet/contract/CBRHYWZG5ZVTT6DF6HLFLBZKYZN6W2JKBA4WSDT7X3LVMASJ47MKK673), deploying account Wasm `b7e9e550…a976`.
 - An account created through it, fee paid by Channels: [`ec5b9eeb…`](https://stellar.expert/explorer/testnet/tx/ec5b9eebcf3fe537fd9f76cf4b07227b5f5c33d30855517409ce209f31abc76a). Fee charged on testnet: 28,927,198 stroops (2.89 XLM), mostly the new account's storage and its first 120 days of rent. It signs the envelope, not the account's authorization, and has no power over the funds.
+
+## The wallet
+
+`wallet/` is a web wallet (Vite, React, TypeScript) built on the pieces above. The key is generated in the browser and the account is created through the factory; the wallet then sends XLM, and shows every step of each signature with the real data it produced.
+
+- The ML-DSA seed is the only key. It is stored in the browser encrypted with the user's password (PBKDF2-SHA256, 600,000 iterations, AES-256-GCM) and shown once as a recovery seed.
+- No fees are paid by the user's key. OpenZeppelin Channels submits each transaction; the wallet only hands it the call and the ML-DSA-signed authorization. The Channels API key stays on the server side (a proxy in `vite.config.ts`), never in the page.
+- Testnet only. "Get 10,000 test XLM" uses friendbot, which funds contract addresses directly.
+- English and Spanish.
+
+```sh
+cd wallet && pnpm install
+# Channels API key from https://channels.openzeppelin.com/testnet/gen, in ~/.config/qustody/channels-testnet.key
+pnpm build && pnpm preview          # http://localhost:5181
+```
+
+### Walkthrough for judges
+
+1. **Create a wallet.** Pick a password. The browser generates an ML-DSA-65 key; write down the 32-byte recovery seed it shows.
+2. **Look at the rosette.** It is drawn from your 1,952-byte public key: a different key gives a different figure.
+3. **Get test XLM, then activate the account.** The address was known before the account existed, because the factory derives it from the key. Activation deploys it with no classical signature; Channels pays.
+4. **Send 5 XLM to any address.** The view below the wallet walks through six stages: key, account, payload, signature, on-chain verification, settlement. In step-by-step mode it waits on each one. Every value on screen comes from this transaction: the call being authorized, the nonce, the expiry ledger, the 32-byte payload, the 3,309-byte signature, the instructions the verification used, the fee charged.
+5. **Open the transaction in the explorer** and check those values.
+6. **Send again with "Try it as an attacker".** The payload is signed with a different, valid ML-DSA key. The account's `__check_auth` rejects it, nothing reaches the ledger and no fee is spent.
+
+Tested end to end on testnet in Chromium and WebKit (Safari's engine), at desktop and phone widths.
 
 ## Day 0: does Soroban verify ML-DSA signatures made off-chain?
 
