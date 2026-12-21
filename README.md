@@ -13,10 +13,11 @@ Every Stellar `G…` address is an Ed25519 public key, so the key behind every c
 Done on testnet on 2026-12-21:
 
 - Account [`CCJYG2RBIHANEWQZT2FPXJL47JBNDFP5X36HHBHRUTKGWZ77XQ4DSBZZ`](https://stellar.expert/explorer/testnet/contract/CCJYG2RBIHANEWQZT2FPXJL47JBNDFP5X36HHBHRUTKGWZ77XQ4DSBZZ) (ML-DSA-65), deployed in [`eb2f274f…`](https://stellar.expert/explorer/testnet/tx/eb2f274faa0017831b8ea42542d215edfb3023c2a7c11f8f72866e346745dcc0) and funded with 100 XLM.
-- XLM moved out of it through the native asset contract, authorized only by an ML-DSA signature: [`51eef313…`](https://stellar.expert/explorer/testnet/tx/51eef313eded51b7ad8fa4730f4079c1f349c76b6fee80792dcfb54c6b3554dd). The simulation declared 3,541,123 instructions and the fee was 23,023 stroops, verification included.
+- XLM moved out of it through the native asset contract, authorized only by an ML-DSA signature: [`51eef313…`](https://stellar.expert/explorer/testnet/tx/51eef313eded51b7ad8fa4730f4079c1f349c76b6fee80792dcfb54c6b3554dd). The simulation declared 3,541,123 instructions, verification included. Fee charged: 17,722 stroops (0.0018 XLM; the transaction offered up to 23,023).
 - The same transfer signed with a different ML-DSA key is rejected (`Error(Auth, InvalidAction)`).
+- The same flow through [OpenZeppelin Channels](https://docs.openzeppelin.com/relayer/guides/stellar-channels-guide), a managed relayer that pays the fee from its own pool: [`cc346a8c…`](https://stellar.expert/explorer/testnet/tx/cc346a8ce1d01abf045d0ab9ff00248ba2fe11d6b856271c48bf0519656e9a8f). Channels receives the host function and the auth entry already signed with ML-DSA, and submits them unchanged.
 
-The classic account that submits the transaction only pays the fee. It signs the envelope, not the account's authorization, and has no power over the funds.
+Whoever submits the transaction (a classic account or a relayer) only pays the fee. It signs the envelope, not the account's authorization, and has no power over the funds.
 
 ## Day 0: does Soroban verify ML-DSA signatures made off-chain?
 
@@ -52,6 +53,10 @@ scripts/deploy-testnet.sh <stellar-cli-identity>   # prints the account's C… a
 # fund the account, then:
 QUSTODY_FEE_PAYER_SECRET=$(stellar keys show <identity>) \
   node scripts/transfer.mjs --account C... --to G... --amount 50000000
+
+# or let OpenZeppelin Channels pay the fee (key from https://channels.openzeppelin.com/testnet/gen,
+# saved in ~/.config/qustody/channels-testnet.key):
+node scripts/transfer.mjs --relay channels --account C... --to G... --amount 50000000
 ```
 
 The seed file is the account's only key. Set `QUSTODY_SEED_FILE` to keep it elsewhere.
