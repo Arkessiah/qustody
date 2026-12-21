@@ -94,7 +94,16 @@ Current version (account Wasm `835bd5bde4b3b8d2fc1aa5f8a611d100a09b2cfc0c119e40c
 | The agent paying the live x402 API with its session key, through the MCP server: 20,021 stroops charged to the facilitator | [`ec720fea…`](https://stellar.expert/explorer/testnet/tx/ec720feaacbf67eb99394da3b441f95f7d6fb49eea252040072ae3742307d81b) |
 | A session revoked from the wallet; the agent's next payment was refused | [`2d91db7d…`](https://stellar.expert/explorer/testnet/tx/2d91db7d20af07615fede142494818ce0048d117bac8e4e40b2dc0c0e9db6ce3) |
 
-A transfer signed with a different ML-DSA key is rejected with `Error(Auth, InvalidAction)`. A session payment above its cap or beyond its budget is refused the same way: the account returns an error from `__check_auth` and the host rejects the authorization during simulation, so it never reaches the ledger.
+A transfer signed with a different ML-DSA key is rejected with `Error(Auth, InvalidAction)`. A session payment above its cap or beyond its budget is refused the same way: the account returns an error from `__check_auth` and the host rejects the authorization during simulation, so normally it never reaches the ledger.
+
+To leave refusals on the ledger, with a hash, `agent/src/onchain-refusals.mjs` prepares payments that are valid when signed and become invalid before they are submitted, so the recorded failure is the account's policy and not a bad footprint. Both ran the full `__check_auth` (about 3.57 million instructions) and failed there:
+
+| Refusal | Transaction | Recorded error |
+|---|---|---|
+| Two payments of 0.4 USDC from a session with a 0.5 budget, both signed while each fitted: the first settles, the second no longer fits | [`4d393a11…`](https://stellar.expert/explorer/testnet/tx/4d393a11b8c54ee2e8e4c1c4ab649f34bba53e298512f41427a705b92bd3f384) settled, then [`f5c73021…`](https://stellar.expert/explorer/testnet/tx/f5c730215918892b3c24e742de657b4aff0cd473d799a356360c4de13bd8e3a4) failed | `Error(Contract, #7)` OverBudget, "failed account authentication" |
+| A payment signed by a session, then the session revoked by the main key ([`d2c962b3…`](https://stellar.expert/explorer/testnet/tx/d2c962b30f9dfc03c8ebf3815080b220fdc6d3e95211f2fdcb0a5db26ae99a20)) before the payment was submitted | [`034a05db…`](https://stellar.expert/explorer/testnet/tx/034a05db03fe4aa43878c7f3484687e6bbabfa731144e48683e57389a886a5f7) failed | `Error(Contract, #4)` NoSession, "failed account authentication" |
+
+The recorded errors are in each transaction's diagnostic events.
 
 Whoever submits a transaction (a classic account, a relayer or an x402 facilitator) only pays the fee: it signs the envelope, not the account's authorization, and has no power over the funds.
 
@@ -143,6 +152,7 @@ node scripts/gen-vectors.mjs && node scripts/gen-account-vectors.mjs   # regener
 cd ../agent && pnpm install
 node src/admin.mjs add --account C... --token <SAC> --recipient G... --max 0.5 --budget 2 --new-session-seed
 node src/admin.mjs show --account C... --id 0
+QUSTODY_FEE_PAYER_SECRET=S... node src/onchain-refusals.mjs budget|revoke --account C... --session-id N --session-seed <file> --to G... --amount 0.4
 QUSTODY_ACCOUNT=C... QUSTODY_SESSION_ID=0 node src/mcp-smoke.mjs https://qustody-site.vercel.app/api/paid/pq-brief 0.1
 ```
 
