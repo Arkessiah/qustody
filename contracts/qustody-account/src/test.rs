@@ -192,3 +192,55 @@ fn after_rotation_only_the_new_key_signs() {
     assert!(check(&env, &account, PAYLOAD, &sig65(&env, SIG65_A)).is_err(), "old key must stop working");
     assert_eq!(check(&env, &account, PAYLOAD, &sig65(&env, SIG65_B)), Ok(()));
 }
+
+// Token integration. A real network run (client/scripts/transfer.mjs) proves the full path
+// with an ML-DSA signature over the host-computed payload; here we pin down the two facts
+// that path relies on: the token asks the custody account itself, and nothing moves without it.
+
+fn token_held_by_account(env: &Env, account: &Address, amount: i128) -> soroban_sdk::token::Client<'static> {
+    let issuer = Address::generate(env);
+    let sac = env.register_stellar_asset_contract_v2(issuer);
+    soroban_sdk::token::StellarAssetClient::new(env, &sac.address())
+        .mock_all_auths()
+        .mint(account, &amount);
+    soroban_sdk::token::Client::new(env, &sac.address())
+}
+
+#[test]
+fn token_transfer_out_needs_exactly_the_accounts_authorization() {
+    let env = Env::default();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    let token = token_held_by_account(&env, &account, 1_000);
+    let to = Address::generate(&env);
+
+    env.mock_all_auths();
+    token.transfer(&account, &to, &400);
+
+    assert_eq!(
+        env.auths(),
+        std::vec![(
+            account.clone(),
+            AuthorizedInvocation {
+                function: AuthorizedFunction::Contract((
+                    token.address.clone(),
+                    Symbol::new(&env, "transfer"),
+                    (account.clone(), to.clone(), 400_i128).into_val(&env),
+                )),
+                sub_invocations: std::vec![],
+            }
+        )]
+    );
+    assert_eq!(token.balance(&account), 600);
+    assert_eq!(token.balance(&to), 400);
+}
+
+#[test]
+fn token_transfer_out_without_authorization_fails() {
+    let env = Env::default();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    let token = token_held_by_account(&env, &account, 1_000);
+    let to = Address::generate(&env);
+
+    assert!(token.try_transfer(&account, &to, &400).is_err());
+    assert_eq!(token.balance(&account), 1_000);
+}
