@@ -94,7 +94,9 @@ export function App() {
   const [error, setError] = useState('');
   const fail = (e: unknown) => {
     console.error(e);
-    setError(`${t.errors.generic} ${e instanceof Error ? e.message : String(e)}`);
+    // The RPC client rejects with plain {code, message} objects, not Errors.
+    const message = e instanceof Error ? e.message : ((e as { message?: string })?.message ?? String(e));
+    setError(`${t.errors.generic} ${message}`);
   };
 
   const refresh = useCallback(async (w: Wallet) => {

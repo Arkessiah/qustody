@@ -41,6 +41,21 @@ function invoke(contract: string, fn: string, args: xdr.ScVal[], auth: xdr.Sorob
   return Operation.invokeContractFunction({ contract, function: fn, args, auth });
 }
 
+/** The public RPC sheds load with this JSON-RPC error; it is worth waiting out. */
+const RPC_BUSY = -32004;
+
+async function withRetry<T>(call: () => Promise<T>, attempts = 4): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await call();
+    } catch (e) {
+      const busy = (e as { code?: number })?.code === RPC_BUSY;
+      if (!busy || i >= attempts) throw e;
+      await new Promise((r) => setTimeout(r, 400 * 2 ** i));
+    }
+  }
+}
+
 /** Simulations need a well-formed source account, which is never signed or charged. */
 async function simulate(op: Op) {
   const source = new Account(Keypair.random().publicKey(), '0');
@@ -48,7 +63,7 @@ async function simulate(op: Op) {
     .addOperation(op)
     .setTimeout(30)
     .build();
-  return server.simulateTransaction(tx);
+  return withRetry(() => server.simulateTransaction(tx));
 }
 
 async function read<T>(op: Op): Promise<T> {
@@ -59,7 +74,7 @@ async function read<T>(op: Op): Promise<T> {
 }
 
 export async function latestLedger(): Promise<number> {
-  return (await server.getLatestLedger()).sequence;
+  return (await withRetry(() => server.getLatestLedger())).sequence;
 }
 
 /** The account address is a function of the key, known before the account exists. */
@@ -101,7 +116,7 @@ async function relay(op: Op, auth: xdr.SorobanAuthorizationEntry[]): Promise<Set
     throw new Error(body?.error ?? `relay answered ${res.status}`);
   }
   const txHash: string = body.data.hash;
-  const final = await server.pollTransaction(txHash, { attempts: 30 });
+  const final = await withRetry(() => server.pollTransaction(txHash, { attempts: 30 }));
   if (final.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`transaction ended as ${final.status}`);
   return { hash: txHash, ledger: final.ledger, feeCharged: String(final.resultXdr.feeCharged) };
 }
