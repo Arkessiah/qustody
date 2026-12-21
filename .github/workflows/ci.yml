@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: wasm32v1-none
+      # soroban-sdk 30 builds contract Wasm only through the Stellar CLI. Pinned by commit, so
+      # the version is passed explicitly (the action otherwise reads it from the tag).
+      - uses: stellar/stellar-cli@91ab0ef30cfe5c01264433970f496d54fac70b7a # v30.1.0
+        with:
+          version: v30.1.0
+      # The factory tests deploy the built account Wasm, so build it first.
+      - run: stellar contract build
+      - run: cargo test --quiet
+
+  wallet:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: wallet
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: wallet/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
