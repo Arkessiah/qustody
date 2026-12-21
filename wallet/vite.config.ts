@@ -19,17 +19,17 @@ function channelsKey(): string {
 
 // The proxy appends the rewritten path to the target, so the target is the bare origin.
 const channels = new URL(CHANNELS_URL);
-const relay = {
+const relay = () => ({
   '/relay': {
     target: channels.origin,
     changeOrigin: true,
     rewrite: () => channels.pathname,
     headers: { Authorization: `Bearer ${channelsKey()}` },
   },
-};
-
-export default defineConfig({
-  plugins: [react()],
-  server: { port: 5180, proxy: relay },
-  preview: { port: 5181, proxy: relay },
 });
+
+// Only serving (dev and preview) needs the key; a production build never reads it.
+export default defineConfig(({ command }) => ({
+  plugins: [react()],
+  ...(command === 'serve' ? { server: { port: 5180, proxy: relay() }, preview: { port: 5181, proxy: relay() } } : {}),
+}));
