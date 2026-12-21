@@ -1,0 +1,340 @@
+export type Lang = 'en' | 'es';
+
+export interface StageCopy {
+  title: string;
+  /** One line for the stage list. */
+  short: string;
+  /** What is happening, for someone who has never heard of ML-DSA. */
+  body: string;
+  /** Why it matters. */
+  why: string;
+}
+
+interface Copy {
+  network: string;
+  ledger: string;
+  kicker: string;
+  headline: string;
+  rosetteCaption: string;
+  rosetteFingerprint: string;
+  account: string;
+  notDeployed: string;
+  copy: string;
+  copied: string;
+  send: string;
+  getXlm: string;
+  activate: string;
+  activating: string;
+  funding: string;
+  watch: string;
+  create: {
+    title: string;
+    lead: string;
+    password: string;
+    repeat: string;
+    mismatch: string;
+    tooShort: string;
+    go: string;
+    restore: string;
+    seedLabel: string;
+    restoreGo: string;
+    backupTitle: string;
+    backupLead: string;
+    backupDone: string;
+    continue: string;
+  };
+  unlock: { title: string; password: string; go: string; wrong: string; forget: string; forgetConfirm: string };
+  sendForm: { to: string; amount: string; go: string; attacker: string; attackerHint: string };
+  process: {
+    title: string;
+    lead: string;
+    stepMode: string;
+    next: string;
+    runAll: string;
+    done: string;
+    rejected: string;
+    rejectedBody: string;
+    rejectedWhy: string;
+    sample: string;
+    again: string;
+  };
+  stages: [StageCopy, StageCopy, StageCopy, StageCopy, StageCopy, StageCopy];
+  meters: {
+    size: string;
+    vsClassic: string;
+    context: string;
+    next: string;
+    instructions: string;
+    ofLimit: string;
+    fee: string;
+    signedIn: string;
+    expires: string;
+    nonce: string;
+    networkId: string;
+    calls: string;
+    payload: string;
+    txHash: string;
+    explorer: string;
+  };
+  bars: { classicKey: string; pqKey: string; classicSig: string; pqSig: string };
+  errors: { generic: string; relay: string };
+}
+
+const en: Copy = {
+  network: 'testnet',
+  ledger: 'ledger',
+  kicker: 'Post-quantum custody · Stellar',
+  headline: 'Funds only a lattice key can move.',
+  rosetteCaption: "Drawn from this account's 1,952-byte ML-DSA-65 public key. No two accounts share a rosette.",
+  rosetteFingerprint: 'key fingerprint',
+  account: 'Custody account',
+  notDeployed: 'Address reserved for your key. Activate it to start moving funds.',
+  copy: 'Copy address',
+  copied: 'Copied',
+  send: 'Send',
+  getXlm: 'Get 10,000 test XLM',
+  activate: 'Activate account',
+  activating: 'Activating…',
+  funding: 'Funding…',
+  watch: 'See how it signs',
+  create: {
+    title: 'Create a post-quantum wallet',
+    lead: 'Your browser generates an ML-DSA key. It never leaves this device; the password encrypts it here.',
+    password: 'Password',
+    repeat: 'Repeat password',
+    mismatch: 'Passwords do not match.',
+    tooShort: 'Use at least 10 characters.',
+    go: 'Generate key',
+    restore: 'I have a recovery seed',
+    seedLabel: 'Recovery seed (64 hex characters)',
+    restoreGo: 'Restore wallet',
+    backupTitle: 'Write down your recovery seed',
+    backupLead: 'These 32 bytes are the only key to your account. Anyone with them can move your funds; without them, nobody can recover it. On testnet this is practice.',
+    backupDone: 'I have saved it',
+    continue: 'Continue',
+  },
+  unlock: {
+    title: 'Unlock your wallet',
+    password: 'Password',
+    go: 'Unlock',
+    wrong: 'Wrong password.',
+    forget: 'Remove wallet from this device',
+    forgetConfirm: 'This deletes the encrypted key from this browser. Without the recovery seed the account is lost. Continue?',
+  },
+  sendForm: {
+    to: 'Destination (G… or C…)',
+    amount: 'Amount (XLM)',
+    go: 'Sign and send',
+    attacker: 'Try it as an attacker',
+    attackerHint: 'Signs with a different ML-DSA key, as someone without yours would. The network refuses it and no fee is spent.',
+  },
+  process: {
+    title: 'What just happened, step by step',
+    lead: 'Every number below comes from the transaction you are making, on Stellar testnet.',
+    stepMode: 'Step by step',
+    next: 'Next step',
+    runAll: 'Run to the end',
+    done: 'Settled on Stellar',
+    rejected: 'Rejected by the account',
+    rejectedBody: "The signature is valid ML-DSA, but not from this account's key. __check_auth refused it, so the transfer never reached the ledger.",
+    again: 'Close',
+    rejectedWhy: 'No fee was spent: the network refused the authorization while simulating it, before any transaction was sent.',
+    sample: 'Every key draws its own rosette. Yours appears once it is generated.',
+  },
+  stages: [
+    {
+      title: 'A key born in your browser',
+      short: 'Key',
+      body: 'A random 32-byte seed expands into an ML-DSA-65 key pair (FIPS 204). The public half is 1,952 bytes, 61 times the 32 bytes of the Ed25519 key behind every G… address.',
+      why: "ML-DSA rests on lattice problems that, as far as anyone knows, quantum computers cannot solve. Ed25519 does not: Shor's algorithm would recover its private key from the public one.",
+    },
+    {
+      title: 'An account that answers only to that key',
+      short: 'Account',
+      body: 'The factory contract deploys a Soroban smart account holding your public key. Its address is derived from the key itself, so it was known before the account existed.',
+      why: 'No admin, no recovery address, no Ed25519 signer. Even changing the key or the code needs a signature from the current ML-DSA key.',
+    },
+    {
+      title: 'Exactly what you authorize',
+      short: 'Payload',
+      body: 'The network says which calls need your approval: here, the XLM contract moving funds out of your account. That call, the network id, a single-use nonce and an expiry ledger are hashed into 32 bytes.',
+      why: 'The signature covers this hash and nothing else, so it cannot be replayed on another network, reused after it expires, or bent to a different amount or destination.',
+    },
+    {
+      title: 'Signed with ML-DSA',
+      short: 'Signature',
+      body: 'Your browser signs the 32 bytes with the ML-DSA key, bound to the context "qustody/auth/v1". The result is 3,309 bytes, against 64 for a classic signature.',
+      why: 'The context means a signature this key makes for anything else cannot be passed off as a Qustody authorization.',
+    },
+    {
+      title: 'Verified on-chain',
+      short: 'Verification',
+      body: "The account contract's __check_auth runs the ML-DSA verification that Protocol 30 (CAP-87) added to Soroban as a native host function. Wrong key, wrong payload or wrong context: the transfer stops here.",
+      why: 'The check runs on every validator, inside the transaction, at a cost of a few million instructions out of a 400 million budget.',
+    },
+    {
+      title: 'Settled',
+      short: 'Settled',
+      body: 'A relayer (OpenZeppelin Channels) submitted the transaction and paid the network fee. It never held any power over your funds: it carried a signature it could not have made.',
+      why: 'The transaction is public. Open it in the explorer and check every value above.',
+    },
+  ],
+  meters: {
+    size: 'Size',
+    vsClassic: 'vs classic',
+    context: 'Context',
+    next: 'Next',
+    instructions: 'Instructions',
+    ofLimit: 'of the per-transaction limit',
+    fee: 'Fee charged',
+    signedIn: 'Signed in',
+    expires: 'Valid until ledger',
+    nonce: 'Nonce',
+    networkId: 'Network id',
+    calls: 'Call to authorize',
+    payload: 'Payload (SHA-256)',
+    txHash: 'Transaction',
+    explorer: 'Open in explorer',
+  },
+  bars: {
+    classicKey: 'Ed25519 public key',
+    pqKey: 'ML-DSA-65 public key',
+    classicSig: 'Ed25519 signature',
+    pqSig: 'ML-DSA-65 signature',
+  },
+  errors: {
+    generic: 'Something went wrong:',
+    relay: 'The relayer did not accept the transaction. Try again in a minute.',
+  },
+};
+
+const es: Copy = {
+  network: 'testnet',
+  ledger: 'ledger',
+  kicker: 'Custodia poscuántica · Stellar',
+  headline: 'Fondos que solo mueve una clave de retículos.',
+  rosetteCaption: 'Dibujada a partir de la clave pública ML-DSA-65 de esta cuenta, de 1952 bytes. No hay dos cuentas con la misma roseta.',
+  rosetteFingerprint: 'huella de la clave',
+  account: 'Cuenta de custodia',
+  notDeployed: 'Dirección reservada para tu clave. Actívala para empezar a mover fondos.',
+  copy: 'Copiar dirección',
+  copied: 'Copiada',
+  send: 'Enviar',
+  getXlm: 'Recibir 10.000 XLM de prueba',
+  activate: 'Activar cuenta',
+  activating: 'Activando…',
+  funding: 'Recibiendo…',
+  watch: 'Ver cómo firma',
+  create: {
+    title: 'Crea una wallet poscuántica',
+    lead: 'Tu navegador genera una clave ML-DSA. Nunca sale de este dispositivo; la contraseña la cifra aquí.',
+    password: 'Contraseña',
+    repeat: 'Repite la contraseña',
+    mismatch: 'Las contraseñas no coinciden.',
+    tooShort: 'Usa al menos 10 caracteres.',
+    go: 'Generar clave',
+    restore: 'Tengo una semilla de recuperación',
+    seedLabel: 'Semilla de recuperación (64 caracteres hex)',
+    restoreGo: 'Recuperar wallet',
+    backupTitle: 'Apunta tu semilla de recuperación',
+    backupLead: 'Estos 32 bytes son la única llave de tu cuenta. Quien los tenga puede mover tus fondos; sin ellos, nadie puede recuperarla. En testnet es práctica.',
+    backupDone: 'Ya la he guardado',
+    continue: 'Continuar',
+  },
+  unlock: {
+    title: 'Desbloquea tu wallet',
+    password: 'Contraseña',
+    go: 'Desbloquear',
+    wrong: 'Contraseña incorrecta.',
+    forget: 'Quitar la wallet de este dispositivo',
+    forgetConfirm: 'Esto borra la clave cifrada de este navegador. Sin la semilla de recuperación, la cuenta se pierde. ¿Seguir?',
+  },
+  sendForm: {
+    to: 'Destino (G… o C…)',
+    amount: 'Cantidad (XLM)',
+    go: 'Firmar y enviar',
+    attacker: 'Probar como atacante',
+    attackerHint: 'Firma con otra clave ML-DSA, como haría alguien que no tiene la tuya. La red la rechaza y no se gasta comisión.',
+  },
+  process: {
+    title: 'Qué acaba de pasar, paso a paso',
+    lead: 'Cada número viene de la transacción que estás haciendo, en la testnet de Stellar.',
+    stepMode: 'Paso a paso',
+    next: 'Siguiente paso',
+    runAll: 'Ir hasta el final',
+    done: 'Liquidada en Stellar',
+    rejected: 'Rechazada por la cuenta',
+    rejectedBody: 'La firma es ML-DSA válida, pero no de la clave de esta cuenta. __check_auth la rechazó y la transferencia nunca llegó al ledger.',
+    again: 'Cerrar',
+    rejectedWhy: 'No se gastó comisión: la red rechazó la autorización al simularla, antes de enviar ninguna transacción.',
+    sample: 'Cada clave dibuja su propia roseta. La tuya aparece al generarla.',
+  },
+  stages: [
+    {
+      title: 'Una clave que nace en tu navegador',
+      short: 'Clave',
+      body: 'Una semilla aleatoria de 32 bytes se convierte en un par de claves ML-DSA-65 (FIPS 204). La parte pública ocupa 1952 bytes, 61 veces los 32 de la clave Ed25519 que hay detrás de cada dirección G….',
+      why: 'ML-DSA se basa en problemas de retículos que, por lo que se sabe, un ordenador cuántico no resuelve. Ed25519 sí cae: el algoritmo de Shor sacaría su clave privada de la pública.',
+    },
+    {
+      title: 'Una cuenta que solo obedece a esa clave',
+      short: 'Cuenta',
+      body: 'El contrato factoría despliega una smart account de Soroban con tu clave pública. Su dirección sale de la propia clave, así que se conocía antes de que la cuenta existiera.',
+      why: 'Sin administrador, sin dirección de recuperación, sin firmante Ed25519. Hasta cambiar la clave o el código exige una firma de la clave ML-DSA actual.',
+    },
+    {
+      title: 'Exactamente lo que autorizas',
+      short: 'Payload',
+      body: 'La red indica qué llamadas necesitan tu permiso: aquí, el contrato de XLM sacando fondos de tu cuenta. Esa llamada, el identificador de red, un nonce de un solo uso y un ledger de caducidad se resumen en 32 bytes.',
+      why: 'La firma cubre ese hash y nada más: no se puede repetir en otra red, reutilizar cuando caduca ni torcer hacia otra cantidad u otro destino.',
+    },
+    {
+      title: 'Firmado con ML-DSA',
+      short: 'Firma',
+      body: 'Tu navegador firma los 32 bytes con la clave ML-DSA, ligada al contexto "qustody/auth/v1". El resultado ocupa 3309 bytes, frente a 64 de una firma clásica.',
+      why: 'Gracias al contexto, una firma que esta clave haga para otra cosa no puede hacerse pasar por una autorización de Qustody.',
+    },
+    {
+      title: 'Verificado en la cadena',
+      short: 'Verificación',
+      body: 'El __check_auth de la cuenta ejecuta la verificación ML-DSA que el Protocolo 30 (CAP-87) añadió a Soroban como función nativa. Clave, payload o contexto equivocados: la transferencia se para aquí.',
+      why: 'La comprobación corre en todos los validadores, dentro de la transacción, por unos pocos millones de instrucciones de un presupuesto de 400 millones.',
+    },
+    {
+      title: 'Liquidada',
+      short: 'Liquidada',
+      body: 'Un relayer (OpenZeppelin Channels) envió la transacción y pagó la comisión de red. Nunca tuvo poder sobre tus fondos: transportó una firma que no podía fabricar.',
+      why: 'La transacción es pública. Ábrela en el explorador y comprueba cada valor de arriba.',
+    },
+  ],
+  meters: {
+    size: 'Tamaño',
+    vsClassic: 'frente a la clásica',
+    context: 'Contexto',
+    next: 'Siguiente',
+    instructions: 'Instrucciones',
+    ofLimit: 'del límite por transacción',
+    fee: 'Comisión cobrada',
+    signedIn: 'Firmado en',
+    expires: 'Válida hasta el ledger',
+    nonce: 'Nonce',
+    networkId: 'Id. de red',
+    calls: 'Llamada a autorizar',
+    payload: 'Payload (SHA-256)',
+    txHash: 'Transacción',
+    explorer: 'Abrir en el explorador',
+  },
+  bars: {
+    classicKey: 'Clave pública Ed25519',
+    pqKey: 'Clave pública ML-DSA-65',
+    classicSig: 'Firma Ed25519',
+    pqSig: 'Firma ML-DSA-65',
+  },
+  errors: {
+    generic: 'Algo ha fallado:',
+    relay: 'El relayer no aceptó la transacción. Prueba otra vez en un minuto.',
+  },
+};
+
+export const COPY: Record<Lang, Copy> = { en, es };
+export type { Copy };
