@@ -4,8 +4,11 @@ export const NETWORK_PASSPHRASE = Networks.TESTNET;
 export const RPC_URL = import.meta.env.VITE_RPC_URL ?? 'https://soroban-testnet.stellar.org';
 export const FRIENDBOT_URL = 'https://friendbot.stellar.org';
 export const EXPLORER = 'https://stellar.expert/explorer/testnet';
-/** Same-origin path; the dev/preview server forwards it to OpenZeppelin Channels. */
-export const RELAY_PATH = '/relay';
+/**
+ * Same-origin path that forwards {func, auth} to OpenZeppelin Channels with the API key:
+ * the Vite proxy locally, a server function where the wallet is hosted.
+ */
+export const RELAY_PATH = import.meta.env.VITE_RELAY_PATH ?? '/relay';
 
 /** qustody-factory on testnet, deploying account Wasm b7e9e550…a976. */
 export const FACTORY_ID = 'CBRHYWZG5ZVTT6DF6HLFLBZKYZN6W2JKBA4WSDT7X3LVMASJ47MKK673';
