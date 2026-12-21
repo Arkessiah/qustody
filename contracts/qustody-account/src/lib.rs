@@ -16,6 +16,12 @@
 //! per time window and an expiry ledger. A session can only move that token out of this
 //! account; it can never call the account itself (rotate, upgrade, manage sessions) or create
 //! contracts. Everything else is refused by default.
+//!
+//! Two properties worth knowing. The window is fixed, not sliding: spending the whole budget
+//! at the end of one window and again at the start of the next is possible, so the most a
+//! session can move in any span of `window` ledgers is twice its budget. And the account
+//! charges what a signature authorizes, which is never less than what then executes. Payments
+//! to muxed (M...) destinations are refused.
 use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
     contract, contracterror, contractevent, contractimpl, contracttype,
@@ -136,7 +142,8 @@ pub enum Error {
     /// The payment would exceed the session's budget for the current window.
     OverBudget = 7,
     /// The scope is malformed: the token is this account, non-positive amounts, cap over
-    /// budget, zero window, past expiry or too many recipients.
+    /// budget, zero window, past expiry, expiry beyond what storage can keep alive, or too
+    /// many recipients.
     InvalidScope = 8,
 }
 
@@ -209,6 +216,8 @@ impl QustodyAccount {
             && scope.budget >= scope.max_per_payment
             && scope.window > 0
             && scope.expires > now
+            // The session's entries must not archive before it expires.
+            && scope.expires - now <= env.storage().max_ttl().saturating_sub(DAY_IN_LEDGERS)
             && scope.recipients.len() <= MAX_RECIPIENTS;
         if !valid {
             return Err(Error::InvalidScope);
@@ -220,7 +229,7 @@ impl QustodyAccount {
         env.storage().persistent().set(&DataKey::Session(id), &session);
         env.storage().persistent().set(&DataKey::Spent(id), &spending);
         // Live a day past expiry, within the network's maximum.
-        let live = (scope.expires - now).saturating_add(DAY_IN_LEDGERS).min(env.storage().max_ttl());
+        let live = (scope.expires - now) + DAY_IN_LEDGERS;
         env.storage().persistent().extend_ttl(&DataKey::Session(id), live, live);
         env.storage().persistent().extend_ttl(&DataKey::Spent(id), live, live);
         SessionAdded { id, token: scope.token, budget: scope.budget, expires: scope.expires }.publish(&env);
@@ -244,6 +253,23 @@ impl QustodyAccount {
         let session: Session = env.storage().persistent().get(&DataKey::Session(id))?;
         let spending: Spending = env.storage().persistent().get(&DataKey::Spent(id))?;
         Some((session, spending))
+    }
+
+    /// What the session could spend in a payment right now: its budget minus what it has
+    /// spent in the current window, or the full budget once that window is over. Zero for
+    /// an expired, revoked or unknown session.
+    pub fn available(env: Env, id: u32) -> i128 {
+        let Some((session, spending)) = Self::session(env.clone(), id) else {
+            return 0;
+        };
+        let now = env.ledger().sequence();
+        if now > session.scope.expires {
+            return 0;
+        }
+        if now >= spending.window_start.saturating_add(session.scope.window) {
+            return session.scope.budget;
+        }
+        session.scope.budget - spending.spent
     }
 
     /// Replace the account's code. Only the current ML-DSA key can authorize this,

@@ -559,6 +559,69 @@ mod sessions {
     }
 
     #[test]
+    fn the_exact_cap_and_the_exact_budget_are_allowed() {
+        let f = fixture();
+        assert_eq!(pay_shop(&f, 100), Ok(()));
+        assert_eq!(pay_shop(&f, 100), Ok(()));
+        assert_eq!(pay_shop(&f, 50), Ok(()));
+        assert_eq!(QustodyAccountClient::new(&f.env, &f.account).available(&0), 0);
+        assert_eq!(pay_shop(&f, 1), Err(Ok(Error::OverBudget)));
+    }
+
+    #[test]
+    fn the_window_ends_exactly_window_ledgers_after_it_starts() {
+        let f = fixture();
+        let client = QustodyAccountClient::new(&f.env, &f.account);
+        pay_shop(&f, 100).unwrap();
+        pay_shop(&f, 100).unwrap();
+        f.env.ledger().set_sequence_number(99);
+        assert_eq!(client.available(&0), 50);
+        assert_eq!(pay_shop(&f, 100), Err(Ok(Error::OverBudget)));
+        f.env.ledger().set_sequence_number(100);
+        assert_eq!(client.available(&0), 250, "a new window starts with the full budget");
+        assert_eq!(pay_shop(&f, 100), Ok(()));
+    }
+
+    #[test]
+    fn available_is_zero_when_expired_revoked_or_unknown() {
+        let f = fixture();
+        let client = QustodyAccountClient::new(&f.env, &f.account);
+        assert_eq!(client.available(&7), 0);
+        f.env.ledger().set_sequence_number(1_001);
+        assert_eq!(client.available(&0), 0);
+        f.env.ledger().set_sequence_number(10);
+        client.revoke_session(&0);
+        assert_eq!(client.available(&0), 0);
+    }
+
+    #[test]
+    fn an_unknown_session_id_is_refused() {
+        let f = fixture();
+        let calls = vec![&f.env, transfer(&f, &f.account, &f.shop, 10)];
+        assert_eq!(pay(&f, &session_sig(&f.env, 7, S65_B_0), calls), Err(Ok(Error::NoSession)));
+    }
+
+    #[test]
+    fn huge_amounts_cannot_overflow_the_count() {
+        let f = fixture();
+        let client = QustodyAccountClient::new(&f.env, &f.account);
+        client.revoke_session(&0);
+        let wide = SessionScope { max_per_payment: i128::MAX, budget: i128::MAX, ..scope(&f, vec![&f.env, f.shop.clone()]) };
+        assert_eq!(client.add_session(&key65(&f.env, PK65_B), &wide), 1);
+        let t = transfer(&f, &f.account, &f.shop, i128::MAX);
+        let calls = vec![&f.env, t.clone(), t];
+        assert_eq!(pay(&f, &session_sig(&f.env, 1, S65_B_1), calls), Err(Ok(Error::OutOfScope)));
+    }
+
+    #[test]
+    fn expiry_cannot_outlive_storage() {
+        let f = fixture();
+        let too_far = SessionScope { expires: f.env.storage().max_ttl(), ..scope(&f, vec![&f.env]) };
+        let r = QustodyAccountClient::new(&f.env, &f.account).try_add_session(&key65(&f.env, PK65_B), &too_far);
+        assert_eq!(r, Err(Ok(Error::InvalidScope)));
+    }
+
+    #[test]
     fn only_the_account_itself_manages_sessions() {
         let env = Env::default();
         let account = deploy(&env, &key65(&env, PK65_A));
