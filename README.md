@@ -4,7 +4,19 @@ Post-quantum custody accounts for tokenized assets on Stellar.
 
 Every Stellar `G…` address is an Ed25519 public key, so the key behind every classic account is already public. A quantum computer able to run Shor's algorithm could derive the private key from it and move the funds. Qustody is a Soroban smart account whose authority is an **ML-DSA** key (FIPS 204, lattice-based), verified on-chain with the native host functions added in Protocol 30 (CAP-87).
 
-**Status: work in progress (Stellar Hacks: Full Orbit, December 2026).** What exists today is the day-0 probe below. The custody account itself is not built yet; this README will say exactly what is finished and what is simulated as it lands.
+**Status: work in progress (Stellar Hacks: Full Orbit, December 2026).** This README says exactly what is finished; anything not listed here is not built yet.
+
+## The custody account works on testnet
+
+`contracts/qustody-account` is a Soroban smart account whose only authority is an ML-DSA-65 or ML-DSA-87 key. Its `__check_auth` verifies an ML-DSA signature over the Soroban authorization payload (which commits to the network, a nonce, an expiry ledger and the exact calls), with the FIPS 204 context `qustody/auth/v1`. There is no admin and no classical recovery key: changing the key (`rotate_key`) or the code (`upgrade`, plain Wasm hashes only) also needs the account's own ML-DSA authorization.
+
+Done on testnet on 2026-12-21:
+
+- Account [`CCJYG2RBIHANEWQZT2FPXJL47JBNDFP5X36HHBHRUTKGWZ77XQ4DSBZZ`](https://stellar.expert/explorer/testnet/contract/CCJYG2RBIHANEWQZT2FPXJL47JBNDFP5X36HHBHRUTKGWZ77XQ4DSBZZ) (ML-DSA-65), deployed in [`eb2f274f…`](https://stellar.expert/explorer/testnet/tx/eb2f274faa0017831b8ea42542d215edfb3023c2a7c11f8f72866e346745dcc0) and funded with 100 XLM.
+- XLM moved out of it through the native asset contract, authorized only by an ML-DSA signature: [`51eef313…`](https://stellar.expert/explorer/testnet/tx/51eef313eded51b7ad8fa4730f4079c1f349c76b6fee80792dcfb54c6b3554dd). The simulation declared 3,541,123 instructions and the fee was 23,023 stroops, verification included.
+- The same transfer signed with a different ML-DSA key is rejected (`Error(Auth, InvalidAction)`).
+
+The classic account that submits the transaction only pays the fee. It signs the envelope, not the account's authorization, and has no power over the funds.
 
 ## Day 0: does Soroban verify ML-DSA signatures made off-chain?
 
@@ -26,11 +38,25 @@ Measured on testnet on 2026-12-20. The figures are the resources the simulation 
 Requirements: Rust with the `wasm32v1-none` target, Stellar CLI 30.x, Node 22.12 or later, pnpm.
 
 ```sh
-cargo test                                   # 15 probe tests, no network needed
-cd client && pnpm install && node scripts/gen-vectors.mjs   # regenerate the test vectors
+cargo test        # 30 tests (15 probe, 15 account), no network needed
+cd client && pnpm install
+node scripts/gen-vectors.mjs && node scripts/gen-account-vectors.mjs   # regenerate the test vectors
 ```
 
-The test vectors in `contracts/mldsa-probe/test-vectors/` come from a fixed public seed. They are test-only keys: anyone can rebuild the secret key, so never use them for real funds.
+Run it on testnet yourself:
+
+```sh
+cd client
+node scripts/keygen.mjs --new                      # ML-DSA seed in ~/.config/qustody/ (mode 0600)
+scripts/deploy-testnet.sh <stellar-cli-identity>   # prints the account's C… address
+# fund the account, then:
+QUSTODY_FEE_PAYER_SECRET=$(stellar keys show <identity>) \
+  node scripts/transfer.mjs --account C... --to G... --amount 50000000
+```
+
+The seed file is the account's only key. Set `QUSTODY_SEED_FILE` to keep it elsewhere.
+
+The test vectors in `contracts/*/test-vectors/` come from fixed public seeds. They are test-only keys: anyone can rebuild the secret key, so never use them for real funds.
 
 ## Standards
 
