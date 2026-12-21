@@ -2,7 +2,12 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Agents } from './components/Agents';
 import { Backup, CreateWallet, Unlock } from './components/Onboarding';
 import { Process, type ProcessData } from './components/Process';
-import { Rosette } from './components/Rosette';
+import { Journey } from './components/Journey';
+import { Logo } from './components/Logo';
+import { Rosette, type RosetteActivity } from './components/Rosette';
+import { Tips } from './components/Tips';
+import { tip } from './components/tip';
+import { Tour, type TourStep } from './components/Tour';
 import { short } from './components/Visuals';
 import {
   accountAddress,
@@ -71,6 +76,16 @@ export function App() {
   const stepMode = useRef(true);
   const gate = useRef<(() => void) | null>(null);
   const processRef = useRef<HTMLDivElement>(null);
+  const [touring, setTouring] = useState(false);
+  const [tourSeen, setTourSeen] = useState(() => localStorage.getItem('qustody.tour.seen') === '1');
+  /** Whether this account has settled at least one signed operation; kept per account. */
+  const [moved, setMoved] = useState(false);
+
+  const closeTour = useCallback(() => {
+    setTouring(false);
+    setTourSeen(true);
+    localStorage.setItem('qustody.tour.seen', '1');
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('qustody.lang', lang);
@@ -118,6 +133,7 @@ export function App() {
     const account = knownAccount ?? (await accountAddress(key.publicKey));
     const w: Wallet = { key, account, exists: false, balances: null };
     setWallet(w);
+    setMoved(localStorage.getItem(`qustody.moved.${account}`) === '1');
     setScreen('wallet');
     refresh(w).catch(fail);
   }
@@ -182,6 +198,8 @@ export function App() {
     onVerify: (verify: ProcessData['verify'] & object) => advance(4, { verify }),
     onSettled: async (settled: ProcessData['settled'] & object) => {
       setProcess((p) => (p ? { ...p, settled } : p));
+      if (wallet) localStorage.setItem(`qustody.moved.${wallet.account}`, '1');
+      setMoved(true);
       setReached(5);
       setViewing(5);
     },
@@ -294,14 +312,57 @@ export function App() {
     }
   }
 
+  const running = busy === 'send' || busy === 'rotate' || busy === 'agent';
+  const activity: RosetteActivity =
+    process?.verify?.accepted === false ? 'failed' : process?.settled ? 'verified' : running ? 'signing' : 'idle';
+  const stageNow = process && running && !process.settled ? ` · ${Math.min(reached + 1, 6)}/6 ${t.stages[Math.min(reached, 5)].short}` : '';
+  const journey = (
+    <Journey
+      t={t}
+      done={{
+        key: screen === 'wallet' && !!wallet,
+        fund: !!wallet?.balances && wallet.balances.XLM > 0n,
+        activate: !!wallet?.exists,
+        move: moved,
+      }}
+      running={busy ? `${t.journey.running[busy]}${stageNow}…` : null}
+    />
+  );
+
+  const tourSteps: TourStep[] = (
+    [
+      ['create', 'create'],
+      ['journey', 'journey'],
+      ['balance', 'balance'],
+      ['primary', 'primary'],
+      ['receive', 'receive'],
+      ['agents', 'agents'],
+      ['rotate', 'rotate'],
+      ['fund', 'fund'],
+      ['watch', 'watch'],
+      ['specimen', 'specimen'],
+      ['rosette', 'rosette'],
+      ['langs', 'langs'],
+      ['help', 'help'],
+    ] as const
+  ).map(([target, copy]) => ({ target, ...t.tour.steps[copy] }));
+
   const header = (
     <>
       <header className="topbar">
-        <div className="brand">
-          Q<span>ustody</span>
-        </div>
+        <Logo className="brand" />
         <div className="status">
-          <div className="lang" role="group" aria-label="Language">
+          <button
+            type="button"
+            className={tourSeen ? 'tour-open' : 'tour-open fresh'}
+            data-tour="help"
+            onClick={() => setTouring(true)}
+            {...tip(t.tips.tour)}
+          >
+            <span aria-hidden="true">?</span>
+            <span className="tour-label">{t.tour.open}</span>
+          </button>
+          <div className="lang" role="group" aria-label="Language" data-tour="langs">
             {(['en', 'es'] as const).map((l) => (
               <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)}>
                 {l.toUpperCase()}
@@ -319,6 +380,14 @@ export function App() {
       <div className="microprint" aria-hidden="true">
         {MICROPRINT}
       </div>
+      {journey}
+    </>
+  );
+
+  const overlays = (
+    <>
+      <Tips />
+      {touring && <Tour steps={tourSteps} labels={t.tour} onClose={closeTour} />}
     </>
   );
 
@@ -327,7 +396,7 @@ export function App() {
       <>
         {header}
         <main className="hero">
-          <section className="hero-text">
+          <section className="hero-text" data-tour="create">
             {screen === 'create' && (
               <CreateWallet
                 t={t}
@@ -371,7 +440,7 @@ export function App() {
               />
             )}
           </section>
-          <section className="rosette-panel">
+          <section className="rosette-panel" data-tour="specimen">
             {rotatedAccount && wallet ? (
               // After a rotation the new key draws its own rosette, right next to its seed.
               <>
@@ -387,6 +456,7 @@ export function App() {
           </section>
         </main>
         {toast && <p className="toast" role="status">{toast}</p>}
+        {overlays}
       </>
     );
   }
@@ -401,7 +471,7 @@ export function App() {
           <section className="hero-text">
             <p className="kicker">{t.kicker}</p>
             <h1>{t.headline}</h1>
-            <div className="balance">
+            <div className="balance" data-tour="balance">
               <strong>{wallet.balances === null ? '—' : `${formatAmount(wallet.balances.XLM)} XLM`}</strong>
               <span className="balance-second">{wallet.balances === null ? '' : `${formatAmount(wallet.balances.USDC)} USDC`}</span>
               <span className="address">
@@ -410,6 +480,7 @@ export function App() {
                   type="button"
                   className="btn small"
                   onClick={() => navigator.clipboard.writeText(wallet.account).then(() => flash(t.copied))}
+                  {...tip(t.tips.copy)}
                 >
                   {t.copy}
                 </button>
@@ -418,31 +489,62 @@ export function App() {
             {!wallet.exists && <p className="note">{t.notDeployed}</p>}
             <div className="actions">
               {wallet.exists ? (
-                <button type="button" className="btn primary" disabled={!!busy} aria-expanded={panel === 'send'} onClick={() => setPanel(panel === 'send' ? '' : 'send')}>
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={!!busy}
+                  aria-expanded={panel === 'send'}
+                  onClick={() => setPanel(panel === 'send' ? '' : 'send')}
+                  data-tour="primary"
+                  {...tip(t.tips.send)}
+                >
                   {t.send}
                 </button>
               ) : (
-                <button type="button" className="btn primary" disabled={!!busy} onClick={activate}>
+                <button type="button" className="btn primary" disabled={!!busy} onClick={activate} data-tour="primary" {...tip(t.tips.activate)}>
                   {busy === 'activate' ? t.activating : t.activate}
                 </button>
               )}
-              <button type="button" className="btn" aria-expanded={panel === 'receive'} onClick={() => setPanel(panel === 'receive' ? '' : 'receive')}>
+              <button
+                type="button"
+                className="btn"
+                aria-expanded={panel === 'receive'}
+                onClick={() => setPanel(panel === 'receive' ? '' : 'receive')}
+                data-tour="receive"
+                {...tip(t.tips.receive)}
+              >
                 {t.receive}
               </button>
               {wallet.exists && (
-                <button type="button" className="btn" disabled={!!busy} aria-expanded={panel === 'agents'} onClick={() => setPanel(panel === 'agents' ? '' : 'agents')}>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!!busy}
+                  aria-expanded={panel === 'agents'}
+                  onClick={() => setPanel(panel === 'agents' ? '' : 'agents')}
+                  data-tour="agents"
+                  {...tip(t.tips.agents)}
+                >
                   {t.agents.tab}
                 </button>
               )}
               {wallet.exists && (
-                <button type="button" className="btn" disabled={!!busy} aria-expanded={panel === 'rotate'} onClick={() => setPanel(panel === 'rotate' ? '' : 'rotate')}>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!!busy}
+                  aria-expanded={panel === 'rotate'}
+                  onClick={() => setPanel(panel === 'rotate' ? '' : 'rotate')}
+                  data-tour="rotate"
+                  {...tip(t.tips.rotate)}
+                >
                   {t.rotate}
                 </button>
               )}
-              <button type="button" className="btn" disabled={!!busy} onClick={fund}>
+              <button type="button" className="btn" disabled={!!busy} onClick={fund} data-tour="fund" {...tip(t.tips.getXlm)}>
                 {busy === 'fund' ? t.funding : t.getXlm}
               </button>
-              <button type="button" className="btn quiet" onClick={openProcess}>
+              <button type="button" className="btn quiet" onClick={openProcess} data-tour="watch" {...tip(t.tips.watch)}>
                 {t.watch}
               </button>
             </div>
@@ -491,7 +593,7 @@ export function App() {
                   <label htmlFor="amount">{t.sendForm.amount}</label>
                   <input id="amount" inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} />
                 </div>
-                <label className="check">
+                <label className="check" {...tip(t.tips.attacker)}>
                   <input type="checkbox" checked={attacker} onChange={(e) => setAttacker(e.target.checked)} />
                   <span>
                     {t.sendForm.attacker}
@@ -507,8 +609,8 @@ export function App() {
               </form>
             )}
           </section>
-          <section className="rosette-panel">
-            <Rosette publicKey={wallet.key.publicKey} label={t.rosetteCaption} />
+          <section className="rosette-panel" data-tour="rosette">
+            <Rosette publicKey={wallet.key.publicKey} label={t.rosetteCaption} activity={activity} />
             <p className="rosette-caption">
               {t.rosetteCaption}
               <br />
@@ -527,7 +629,7 @@ export function App() {
               viewing={viewing}
               onView={setViewing}
               waiting={waiting}
-              running={busy === 'send' || busy === 'rotate' || busy === 'agent'}
+              running={running}
               onNext={() => release(false)}
               onRunAll={() => release(true)}
               onClose={() => setProcess(null)}
@@ -548,6 +650,7 @@ export function App() {
           </button>
         </div>
       )}
+      {overlays}
     </>
   );
 }

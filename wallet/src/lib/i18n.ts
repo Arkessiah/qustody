@@ -39,6 +39,13 @@ interface Copy {
     asset: string;
     recipients: string;
     recipientsHint: string;
+    recipientPlaceholder: string;
+    addRecipient: string;
+    removeRecipient: string;
+    recipientBad: string;
+    recipientDup: string;
+    recipientMax: string;
+    recipientCount: (n: number) => string;
     anyWarning: string;
     maxPerPayment: string;
     budget: string;
@@ -69,6 +76,45 @@ interface Copy {
     onlyTo: string;
     invalid: string;
   };
+  tips: {
+    copy: string;
+    send: string;
+    activate: string;
+    receive: string;
+    agents: string;
+    rotate: string;
+    getXlm: string;
+    watch: string;
+    tour: string;
+    next: string;
+    runAll: string;
+    attacker: string;
+    stage: string;
+    addRecipient: string;
+    approve: string;
+    revoke: string;
+  };
+  tour: {
+    open: string;
+    next: string;
+    back: string;
+    skip: string;
+    finish: string;
+    count: (i: number, n: number) => string;
+    steps: Record<
+      'create' | 'langs' | 'specimen' | 'journey' | 'balance' | 'primary' | 'receive' | 'agents' | 'rotate' | 'fund' | 'watch' | 'rosette' | 'help',
+      { title: string; body: string }
+    >;
+  };
+  journey: {
+    label: string;
+    steps: { key: string; fund: string; activate: string; move: string };
+    now: string;
+    ready: string;
+    running: { fund: string; activate: string; send: string; rotate: string; agent: string };
+  };
+  lattice: { pk: string; sig: string };
+  plug: { agent: string; wallet: string; idle: string; connecting: string; authorizing: string; authorized: string; revoked: string };
   getXlm: string;
   activate: string;
   activating: string;
@@ -176,8 +222,15 @@ const en: Copy = {
     label: 'Name',
     labelHint: 'Only for you, e.g. "research agent"',
     asset: 'Asset it may spend',
-    recipients: 'Allowed recipients (one per line)',
-    recipientsHint: 'Leave empty to allow any recipient.',
+    recipients: 'Allowed recipients',
+    recipientsHint: 'Add them one at a time. With none listed, the agent may pay anyone.',
+    recipientPlaceholder: 'G… or C… address',
+    addRecipient: 'Add',
+    removeRecipient: 'Remove',
+    recipientBad: 'That is not a Stellar G… or C… address.',
+    recipientDup: 'That address is already on the list.',
+    recipientMax: 'The account accepts at most 16 recipients.',
+    recipientCount: (n) => `${n} of 16`,
     anyWarning: 'Any recipient: the agent could pay anyone, within its limits.',
     maxPerPayment: 'Most per payment',
     budget: 'Budget per period',
@@ -210,6 +263,67 @@ const en: Copy = {
     invalid: 'Check the amounts: positive, and the cap no larger than the budget. Recipients must be Stellar addresses.',
   },
 
+  tips: {
+    copy: 'Copies the full C… address of this account to the clipboard.',
+    send: 'Opens the transfer form. You sign with your ML-DSA key and watch every stage on chain.',
+    activate: 'Deploys your smart account through the factory. Its address was fixed by your key before it existed.',
+    receive: 'Shows the address to share. Anyone can pay XLM or USDC into it.',
+    agents: 'Give an AI agent its own key with limits the account enforces: per payment, per period, recipients, expiry.',
+    rotate: 'Replaces the ML-DSA key on the same account. The old key stops working the moment it settles.',
+    getXlm: 'Asks the testnet friendbot for 10,000 free test XLM. Test money only.',
+    watch: 'Opens the step-by-step view of how a signature is built and checked, with real numbers.',
+    tour: 'A short guided tour of the wallet.',
+    next: 'Lets the flow continue to the next stage and pauses again.',
+    runAll: 'Lets the rest of the stages run without pausing.',
+    attacker: 'Signs with a different key, like someone who does not have yours. The account refuses it.',
+    stage: 'Go back to this stage to read it again.',
+    addRecipient: 'Adds this address to the list. The agent may pay only the addresses listed.',
+    approve: 'You have to approve the limits before your main key can sign them.',
+    revoke: "Signs revoke_session with your main key. The agent's key stops working immediately.",
+  },
+  tour: {
+    open: 'Tour',
+    next: 'Next',
+    back: 'Back',
+    skip: 'Skip',
+    finish: 'Finish',
+    count: (i, n) => `${i} of ${n}`,
+    steps: {
+      create: { title: 'Your key is born here', body: 'Pick a password and the browser generates an ML-DSA-65 key. It never leaves this device.' },
+      langs: { title: 'English or Spanish', body: 'Switch language at any time; nothing else changes.' },
+      specimen: { title: 'A rosette per key', body: 'Every key engraves its own guilloche figure, like a banknote. This one is a sample until you have yours.' },
+      journey: { title: 'Where you are', body: 'Your account goes from key to first payment. The bar marks what is done, what comes next and what is running right now.' },
+      balance: { title: 'Balances and address', body: 'XLM and USDC held by the smart account. Its address starts with C because it is a contract, not a classic G account.' },
+      primary: { title: 'Activate, then send', body: 'Activate deploys the account; after that this button sends XLM or USDC, signed with ML-DSA.' },
+      receive: { title: 'Receive', body: 'The address to share. Payments in need no signature from you.' },
+      agents: { title: 'Keys for AI agents', body: 'Give an agent a key with limits the account itself enforces. You approve them, your main key signs them, and you can revoke it.' },
+      rotate: { title: 'Rotate the key', body: 'Swap the ML-DSA key and keep the same address and funds.' },
+      fund: { title: 'Test money', body: 'Testnet XLM from the friendbot, to pay fees and try transfers.' },
+      watch: { title: 'See it sign', body: 'Every operation opens a step-by-step view: payload, ML-DSA signature, on-chain check and settlement.' },
+      rosette: { title: 'Your rosette', body: 'Drawn from your public key. It sweeps while you sign and ripples when the chain answers.' },
+      help: { title: 'Hover for help', body: 'Rest the pointer on any button, or focus it with the keyboard, to see what it does. This tour is always here.' },
+    },
+  },
+  journey: {
+    label: 'Account progress',
+    steps: { key: 'Key', fund: 'Fund', activate: 'Activate', move: 'First move' },
+    now: 'Next',
+    ready: 'Account ready',
+    running: { fund: 'Funding from friendbot', activate: 'Deploying the account', send: 'Transfer', rotate: 'Key rotation', agent: 'Agent key' },
+  },
+  lattice: {
+    pk: 'Grid of the 1,952 bytes of the ML-DSA-65 public key',
+    sig: 'Grid of the bytes of the ML-DSA-65 signature',
+  },
+  plug: {
+    agent: 'Agent',
+    wallet: 'Your account',
+    idle: 'Not connected',
+    connecting: 'Proposing limits',
+    authorizing: 'Your key signs the limits',
+    authorized: 'Connected within limits',
+    revoked: 'Disconnected',
+  },
   getXlm: 'Get 10,000 test XLM',
   activate: 'Activate account',
   activating: 'Activating…',
@@ -378,8 +492,15 @@ const es: Copy = {
     label: 'Nombre',
     labelHint: 'Solo para ti, p. ej. «agente de investigación»',
     asset: 'Activo que puede gastar',
-    recipients: 'Destinatarios permitidos (uno por línea)',
-    recipientsHint: 'Déjalo vacío para permitir cualquier destinatario.',
+    recipients: 'Destinatarios permitidos',
+    recipientsHint: 'Añádelos de uno en uno. Si no hay ninguno, el agente puede pagar a cualquiera.',
+    recipientPlaceholder: 'Dirección G… o C…',
+    addRecipient: 'Añadir',
+    removeRecipient: 'Quitar',
+    recipientBad: 'No es una dirección G… o C… de Stellar.',
+    recipientDup: 'Esa dirección ya está en la lista.',
+    recipientMax: 'La cuenta admite como máximo 16 destinatarios.',
+    recipientCount: (n) => `${n} de 16`,
     anyWarning: 'Cualquier destinatario: el agente podría pagar a cualquiera, dentro de sus límites.',
     maxPerPayment: 'Máximo por pago',
     budget: 'Presupuesto por periodo',
@@ -412,6 +533,67 @@ const es: Copy = {
     invalid: 'Revisa las cantidades: positivas, y el máximo no mayor que el presupuesto. Los destinatarios deben ser direcciones de Stellar.',
   },
 
+  tips: {
+    copy: 'Copia al portapapeles la dirección C… completa de esta cuenta.',
+    send: 'Abre el formulario de envío. Firmas con tu clave ML-DSA y ves cada etapa en la cadena.',
+    activate: 'Despliega tu smart account con la factoría. Su dirección la fijó tu clave antes de existir.',
+    receive: 'Muestra la dirección para compartir. Cualquiera puede ingresar XLM o USDC.',
+    agents: 'Da a un agente de IA su propia clave con límites que aplica la cuenta: por pago, por periodo, destinatarios y caducidad.',
+    rotate: 'Cambia la clave ML-DSA de la misma cuenta. La antigua deja de valer en cuanto se liquida.',
+    getXlm: 'Pide al friendbot de testnet 10.000 XLM de prueba gratis. Solo es dinero de prueba.',
+    watch: 'Abre la vista paso a paso de cómo se construye y se comprueba una firma, con datos reales.',
+    tour: 'Un recorrido guiado y corto por la wallet.',
+    next: 'Deja avanzar el proceso a la siguiente etapa y vuelve a pausar.',
+    runAll: 'Deja correr el resto de etapas sin pausas.',
+    attacker: 'Firma con otra clave, como alguien que no tiene la tuya. La cuenta la rechaza.',
+    stage: 'Vuelve a esta etapa para leerla otra vez.',
+    addRecipient: 'Añade esta dirección a la lista. El agente solo podrá pagar a las direcciones de la lista.',
+    approve: 'Tienes que aprobar los límites antes de que tu clave principal los firme.',
+    revoke: 'Firma revoke_session con tu clave principal. La clave del agente deja de valer al momento.',
+  },
+  tour: {
+    open: 'Guía',
+    next: 'Siguiente',
+    back: 'Atrás',
+    skip: 'Saltar',
+    finish: 'Terminar',
+    count: (i, n) => `${i} de ${n}`,
+    steps: {
+      create: { title: 'Aquí nace tu clave', body: 'Elige una contraseña y el navegador genera una clave ML-DSA-65. Nunca sale de este dispositivo.' },
+      langs: { title: 'Inglés o español', body: 'Cambia de idioma cuando quieras; no cambia nada más.' },
+      specimen: { title: 'Una roseta por clave', body: 'Cada clave graba su propio guilloché, como un billete. Esta es de muestra hasta que tengas la tuya.' },
+      journey: { title: 'Dónde estás', body: 'Tu cuenta va de la clave al primer pago. La barra marca lo hecho, lo siguiente y lo que se está ejecutando ahora mismo.' },
+      balance: { title: 'Saldos y dirección', body: 'XLM y USDC de la smart account. Su dirección empieza por C porque es un contrato, no una cuenta G clásica.' },
+      primary: { title: 'Activar y después enviar', body: 'Activar despliega la cuenta; después este botón envía XLM o USDC firmados con ML-DSA.' },
+      receive: { title: 'Recibir', body: 'La dirección para compartir. Para recibir no hace falta tu firma.' },
+      agents: { title: 'Claves para agentes de IA', body: 'Da a un agente una clave con límites que aplica la propia cuenta. Tú los apruebas, tu clave principal los firma y puedes revocarla.' },
+      rotate: { title: 'Rotar la clave', body: 'Cambia la clave ML-DSA y conserva la dirección y los fondos.' },
+      fund: { title: 'Dinero de prueba', body: 'XLM de testnet del friendbot, para pagar comisiones y probar envíos.' },
+      watch: { title: 'Mira cómo firma', body: 'Cada operación abre una vista paso a paso: payload, firma ML-DSA, comprobación en la cadena y liquidación.' },
+      rosette: { title: 'Tu roseta', body: 'Dibujada a partir de tu clave pública. Hace un barrido mientras firmas y una onda cuando responde la cadena.' },
+      help: { title: 'Ayuda al pasar el ratón', body: 'Deja el puntero sobre cualquier botón, o llega con el teclado, para ver qué hace. Esta guía está siempre aquí.' },
+    },
+  },
+  journey: {
+    label: 'Progreso de la cuenta',
+    steps: { key: 'Clave', fund: 'Fondos', activate: 'Activar', move: 'Primer envío' },
+    now: 'Siguiente',
+    ready: 'Cuenta lista',
+    running: { fund: 'Pidiendo fondos al friendbot', activate: 'Desplegando la cuenta', send: 'Envío', rotate: 'Rotación de clave', agent: 'Clave de agente' },
+  },
+  lattice: {
+    pk: 'Cuadrícula con los 1952 bytes de la clave pública ML-DSA-65',
+    sig: 'Cuadrícula con los bytes de la firma ML-DSA-65',
+  },
+  plug: {
+    agent: 'Agente',
+    wallet: 'Tu cuenta',
+    idle: 'Sin conectar',
+    connecting: 'Propone límites',
+    authorizing: 'Tu clave firma los límites',
+    authorized: 'Conectado con límites',
+    revoked: 'Desconectado',
+  },
   getXlm: 'Recibir 10.000 XLM de prueba',
   activate: 'Activar cuenta',
   activating: 'Activando…',

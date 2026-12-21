@@ -3,6 +3,8 @@ import type { PayloadStage, Settled, SignatureStage, VerifyStage } from '../lib/
 import type { Copy } from '../lib/i18n';
 import { toHex } from '../lib/vault';
 import { Bytes, Meters, SizeBars, short } from './Visuals';
+import { Lattice, PK_LAYOUT, SIG_LAYOUT } from './Lattice';
+import { tip } from './tip';
 
 export interface ProcessData {
   kind: 'transfer' | 'rotate' | 'session' | 'revoke';
@@ -66,7 +68,7 @@ export function Process(props: Props) {
         <ol className="stages">
           {t.stages.map((s, i) => (
             <li key={s.short} data-state={state(i)} aria-current={i === viewing ? 'step' : undefined}>
-              <button type="button" disabled={i > reached} onClick={() => props.onView(i)}>
+              <button type="button" disabled={i > reached} onClick={() => props.onView(i)} {...tip(t.tips.stage)}>
                 {s.short}
               </button>
               <small>{tags[i]}</small>
@@ -76,10 +78,10 @@ export function Process(props: Props) {
         <div className="controls">
           {props.waiting && (
             <>
-              <button type="button" className="btn primary" onClick={props.onNext}>
+              <button type="button" className="btn primary" onClick={props.onNext} {...tip(t.tips.next)}>
                 {t.process.next}
               </button>
-              <button type="button" className="btn quiet" onClick={props.onRunAll}>
+              <button type="button" className="btn quiet" onClick={props.onRunAll} {...tip(t.tips.runAll)}>
                 {t.process.runAll}
               </button>
             </>
@@ -127,6 +129,7 @@ function StageVisual({ i, t, data }: { i: number; t: Copy; data: ProcessData }) 
               { label: t.bars.pqKey, bytes: SIZES.mlDsa65PublicKey, pq: true },
             ]}
           />
+          <Lattice bytes={data.publicKey} layout={PK_LAYOUT} label={t.lattice.pk} />
           <Bytes hex={toHex(data.publicKey)} />
           <Meters
             items={[
@@ -197,6 +200,7 @@ function StageVisual({ i, t, data }: { i: number; t: Copy; data: ProcessData }) 
               { label: t.bars.pqSig, bytes: s.signature.length, pq: true },
             ]}
           />
+          <Lattice bytes={s.signature} layout={SIG_LAYOUT} label={t.lattice.sig} />
           <Bytes hex={toHex(s.signature)} />
           <Meters
             items={[

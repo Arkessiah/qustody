@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { StrKey } from '@stellar/stellar-sdk';
 import { formatAmount, toStroops } from '../lib/amount';
 import { agentSession, type AgentScope, type AgentSessionInfo } from '../lib/chain';
@@ -7,10 +7,14 @@ import type { Copy } from '../lib/i18n';
 import { listAgents, rememberAgent } from '../lib/agents';
 import { keyFromSeed, newSeed, toHex } from '../lib/vault';
 import { short } from './Visuals';
+import { AgentPlug, type PlugState } from './AgentPlug';
+import { tip } from './tip';
 
 const LEDGER_SECONDS = 5;
 const WINDOWS = { hour: 720, day: 17_280, week: 120_960 } as const;
 const EXPIRIES = { day: 17_280, week: 120_960, month: 518_400 } as const;
+/** The contract refuses a scope with more recipients than this. */
+const MAX_RECIPIENTS = 16;
 
 interface Props {
   t: Copy;
@@ -35,7 +39,11 @@ export function Agents({ t, account, ledger, busy, onCreate, onRevoke }: Props) 
   const [infos, setInfos] = useState<Record<number, AgentSessionInfo | null>>({});
   const [label, setLabel] = useState('');
   const [token, setToken] = useState<TokenCode>('USDC');
-  const [recipients, setRecipients] = useState('');
+  const [recipients, setRecipients] = useState<string[]>([]);
+  const [draft, setDraft] = useState('');
+  const [draftError, setDraftError] = useState('');
+  /** Briefly true after a revoke settles, so the plug can be seen coming out. */
+  const [unplugged, setUnplugged] = useState(false);
   const [max, setMax] = useState('0.5');
   const [budget, setBudget] = useState('2');
   const [windowKey, setWindowKey] = useState<keyof typeof WINDOWS>('day');
@@ -55,15 +63,35 @@ export function Agents({ t, account, ledger, busy, onCreate, onRevoke }: Props) 
     refresh();
   }, [refresh]);
 
+  /** Validates the draft address; returns the error to show, or '' once it is on the list. */
+  function addDraft(): string {
+    const address = draft.trim();
+    if (!address) return '';
+    if (!(StrKey.isValidEd25519PublicKey(address) || StrKey.isValidContract(address))) return a.recipientBad;
+    if (recipients.includes(address)) return a.recipientDup;
+    if (recipients.length >= MAX_RECIPIENTS) return a.recipientMax;
+    setRecipients([...recipients, address]);
+    setDraft('');
+    return '';
+  }
+
+  function onDraftKey(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== 'Enter') return;
+    // Enter adds the address instead of submitting the whole form.
+    e.preventDefault();
+    setDraftError(addDraft());
+  }
+
   function review(e: FormEvent) {
     e.preventDefault();
     setError('');
+    // An address typed but not added yet still counts; a bad one stops the review.
+    const pendingError = addDraft();
+    setDraftError(pendingError);
+    if (pendingError) return;
     try {
-      const list = recipients
-        .split(/\s+/)
-        .map((r) => r.trim())
-        .filter(Boolean);
-      if (!list.every((r) => StrKey.isValidEd25519PublicKey(r) || StrKey.isValidContract(r))) throw new Error();
+      const typed = draft.trim();
+      const list = typed ? [...recipients, typed] : recipients;
       const scope: AgentScope = {
         token,
         recipients: list,
@@ -92,8 +120,30 @@ export function Agents({ t, account, ledger, busy, onCreate, onRevoke }: Props) 
   }
 
   async function revoke(id: number) {
-    if (await onRevoke(id)) refresh();
+    if (!(await onRevoke(id))) return;
+    setUnplugged(true);
+    setTimeout(() => setUnplugged(false), 2600);
+    refresh();
   }
+
+  const active = records.some((r) => infos[r.id]);
+  const plugState: PlugState =
+    mode.kind === 'issued'
+      ? 'authorized'
+      : mode.kind === 'review'
+        ? busy
+          ? 'authorizing'
+          : 'connecting'
+        : unplugged
+          ? 'revoked'
+          : mode.kind === 'list' && active
+            ? 'authorized'
+            : 'idle';
+  const limits =
+    mode.kind === 'review'
+      ? [`≤ ${formatAmount(mode.scope.maxPerPayment)} ${mode.scope.token}`, `${formatAmount(mode.scope.budget)} / ${a.windowsEvery[windowKey]}`]
+      : [];
+  const plug = <AgentPlug labels={t.plug} state={plugState} limits={limits} />;
 
   if (mode.kind === 'issued') {
     const seedHex = toHex(mode.seed);
@@ -118,6 +168,7 @@ export function Agents({ t, account, ledger, busy, onCreate, onRevoke }: Props) 
     };
     return (
       <div className="panel">
+        {plug}
         <h2 className="panel-title">{a.issuedTitle}</h2>
         <p className="note">{a.issuedLead}</p>
         <p className="kicker">{a.agentKey}</p>
@@ -145,6 +196,7 @@ export function Agents({ t, account, ledger, busy, onCreate, onRevoke }: Props) 
     const to = s.recipients.length ? `${a.onlyTo} ${s.recipients.map((r) => short(r, 4)).join(', ')}` : a.anyone;
     return (
       <div className="panel">
+        {plug}
         <h2 className="panel-title">{a.reviewTitle}</h2>
         <p className="review-summary">
           {a.summary({ label: mode.label, max: formatAmount(s.maxPerPayment), budget: formatAmount(s.budget), asset: s.token, window: windowText, to, until })}
@@ -156,7 +208,7 @@ export function Agents({ t, account, ledger, busy, onCreate, onRevoke }: Props) 
           {a.approve}
         </label>
         <div className="actions">
-          <button type="button" className="btn primary" disabled={!approved || busy} onClick={sign}>
+          <button type="button" className="btn primary" disabled={!approved || busy} onClick={sign} {...tip(t.tips.approve)}>
             {a.sign}
           </button>
           <button type="button" className="btn quiet" disabled={busy} onClick={() => setMode({ kind: 'form' })}>
@@ -170,6 +222,7 @@ export function Agents({ t, account, ledger, busy, onCreate, onRevoke }: Props) 
   if (mode.kind === 'form') {
     return (
       <form className="panel" onSubmit={review}>
+        {plug}
         <h2 className="panel-title">{a.create}</h2>
         <div className="field">
           <label htmlFor="agent-label">{a.label}</label>
@@ -185,9 +238,52 @@ export function Agents({ t, account, ledger, busy, onCreate, onRevoke }: Props) 
           ))}
         </fieldset>
         <div className="field">
-          <label htmlFor="agent-recipients">{a.recipients}</label>
-          <textarea id="agent-recipients" rows={2} spellCheck={false} value={recipients} onChange={(e) => setRecipients(e.target.value)} />
-          <span className="note">{a.recipientsHint}</span>
+          <label htmlFor="agent-recipients">
+            {a.recipients} <span className="note">{a.recipientCount(recipients.length)}</span>
+          </label>
+          {recipients.length > 0 && (
+            <ol className="recipients">
+              {recipients.map((r, i) => (
+                <li key={r}>
+                  <span className="recipient-pos">{String(i + 1).padStart(2, '0')}</span>
+                  <code title={r}>{short(r, 8)}</code>
+                  <button
+                    type="button"
+                    className="btn small quiet"
+                    aria-label={`${a.removeRecipient} ${String(i + 1).padStart(2, '0')}`}
+                    onClick={() => setRecipients(recipients.filter((x) => x !== r))}
+                  >
+                    ✕
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+          <div className="recipient-add">
+            <input
+              id="agent-recipients"
+              spellCheck={false}
+              autoComplete="off"
+              placeholder={a.recipientPlaceholder}
+              value={draft}
+              aria-invalid={draftError ? true : undefined}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setDraftError('');
+              }}
+              onKeyDown={onDraftKey}
+            />
+            <button type="button" className="btn" disabled={!draft.trim()} onClick={() => setDraftError(addDraft())} {...tip(t.tips.addRecipient)}>
+              {a.addRecipient}
+            </button>
+          </div>
+          {draftError ? (
+            <span className="error" role="alert">
+              {draftError}
+            </span>
+          ) : (
+            <span className="note">{a.recipientsHint}</span>
+          )}
         </div>
         <div className="field-row">
           <div className="field">
@@ -240,6 +336,7 @@ export function Agents({ t, account, ledger, busy, onCreate, onRevoke }: Props) 
 
   return (
     <div className="panel">
+      {plug}
       <h2 className="panel-title">{a.title}</h2>
       <p className="note">{a.lead}</p>
       {records.length === 0 ? (
@@ -263,7 +360,7 @@ export function Agents({ t, account, ledger, busy, onCreate, onRevoke }: Props) 
                   )}
                 </div>
                 {info && (
-                  <button type="button" className="btn small danger" disabled={busy} onClick={() => revoke(r.id)}>
+                  <button type="button" className="btn small danger" disabled={busy} onClick={() => revoke(r.id)} {...tip(t.tips.revoke)}>
                     {a.revoke}
                   </button>
                 )}

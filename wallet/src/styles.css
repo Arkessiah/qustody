@@ -90,12 +90,47 @@ a {
   padding: 16px var(--gutter);
 }
 .brand {
-  font-weight: 700;
-  font-size: 1.375rem;
-  letter-spacing: -0.02em;
+  font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.15rem);
 }
-.brand span {
+
+/* ---- Wordmark: orange Q with orbiting particles | USTODY ------------------------- */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+}
+.logo-q {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1.05em;
+  height: 1.05em;
   color: var(--intaglio-ink);
+}
+.logo-q svg {
+  position: absolute;
+  inset: -0.18em;
+  width: calc(100% + 0.36em);
+  height: calc(100% + 0.36em);
+  overflow: visible;
+  pointer-events: none;
+}
+.logo-e {
+  fill: var(--ink);
+}
+.logo-e.accent {
+  fill: var(--intaglio);
+}
+.logo-rule {
+  width: 2px;
+  height: 0.82em;
+  margin: 0 0.22em 0 0.2em;
+  background: var(--ink);
+}
+.logo-word {
+  letter-spacing: 0.2em;
 }
 .status {
   display: flex;
@@ -693,6 +728,15 @@ h1 {
     display: none;
   }
 }
+/* With the larger wordmark the bar cannot hold the ledger counter on a phone. */
+@media (max-width: 480px) {
+  .status .live {
+    display: none;
+  }
+  .status {
+    gap: 8px;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -702,4 +746,474 @@ h1 {
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
+}
+
+/* ---- Tour button ------------------------------------------------------------------ */
+.tour-open {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  padding: 5px 12px 5px 6px;
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+}
+.tour-open > span[aria-hidden] {
+  font-size: 0.75rem;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+.tour-open:hover > span[aria-hidden] {
+  background: var(--intaglio-ink);
+}
+.tour-open.fresh::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--intaglio);
+  animation: beacon 1.6s ease-out infinite;
+}
+@keyframes beacon {
+  0% { box-shadow: 0 0 0 0 oklch(0.6 0.18 45 / 0.6); }
+  100% { box-shadow: 0 0 0 10px oklch(0.6 0.18 45 / 0); }
+}
+
+/* ---- Journey: the account's road, always in view ---------------------------------- */
+.journey {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+  padding: 10px var(--gutter);
+  background: oklch(0.965 0.008 230 / 0.92);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--rule);
+}
+.journey ol {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  padding: 0;
+  gap: 0;
+}
+.journey li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--step--1);
+  color: var(--ink-2);
+}
+.journey li + li::before {
+  content: '';
+  width: clamp(14px, 4vw, 48px);
+  height: 2px;
+  margin: 0 8px;
+  background: var(--rule);
+}
+.journey li[data-state='done'] + li::before {
+  background: var(--ink);
+}
+.journey-dot {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink-3);
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+}
+.journey li[data-state='done'] .journey-dot {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.journey li[data-state='next'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.journey li[data-state='next'] .journey-dot {
+  border-color: var(--intaglio);
+  color: var(--intaglio-ink);
+  animation: beacon 1.8s ease-out infinite;
+}
+.journey-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  color: var(--ink-2);
+}
+.journey-now b {
+  color: var(--intaglio-ink);
+  font-weight: 600;
+}
+.journey-spin {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--paper-3);
+  border-top-color: var(--intaglio);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---- Tooltip ---------------------------------------------------------------------- */
+.tip {
+  position: fixed;
+  z-index: 60;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 8px 12px;
+  border-radius: var(--radius-box);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--step--1);
+  line-height: 1.4;
+  pointer-events: none;
+  box-shadow: 0 6px 20px oklch(0.27 0.09 262 / 0.25);
+  animation: tip-in 120ms ease-out;
+}
+@keyframes tip-in {
+  from { opacity: 0; transform: translateY(3px); }
+}
+
+/* ---- Guided tour ------------------------------------------------------------------ */
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+.tour-spot {
+  position: fixed;
+  border-radius: 12px;
+  box-shadow: 0 0 0 200vmax oklch(0.27 0.09 262 / 0.55);
+  outline: 2px solid var(--intaglio);
+  outline-offset: 2px;
+  transition: top 260ms ease, left 260ms ease, width 260ms ease, height 260ms ease;
+  pointer-events: none;
+}
+.tour-card {
+  position: fixed;
+  width: min(340px, calc(100vw - 16px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  border-radius: 10px;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  box-shadow: 0 14px 40px oklch(0.27 0.09 262 / 0.3);
+}
+.tour-card h2 {
+  font-size: var(--step-1);
+  line-height: 1.2;
+}
+.tour-card p {
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+}
+.tour-count {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  color: var(--intaglio-ink) !important;
+}
+.tour-dots {
+  display: flex;
+  gap: 5px;
+}
+.tour-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--paper-3);
+}
+.tour-dots span[data-on='true'] {
+  width: 18px;
+  border-radius: 3px;
+  background: var(--intaglio);
+}
+
+/* ---- Lattice: every byte as a cell ------------------------------------------------ */
+.lattice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lattice canvas {
+  display: block;
+  width: 100%;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.lattice figcaption {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  color: var(--ink-2);
+}
+.lattice-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.lattice-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  background: var(--ink);
+  vertical-align: baseline;
+}
+.lattice-legend span.accent::before {
+  background: var(--intaglio);
+}
+.lattice-read {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Agent plug animation --------------------------------------------------------- */
+.plug {
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper-2);
+  padding: 10px 12px 8px;
+}
+.plug svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.plug figcaption {
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  color: var(--ink-2);
+}
+.plug[data-state='authorized'] figcaption {
+  color: var(--pass);
+}
+.plug[data-state='revoked'] figcaption {
+  color: var(--fail);
+}
+.plug-bulb {
+  fill: var(--ink-3);
+}
+.plug[data-state='connecting'] .plug-bulb,
+.plug[data-state='authorizing'] .plug-bulb {
+  fill: var(--intaglio);
+  animation: blink 0.9s steps(2, jump-none) infinite;
+}
+.plug[data-state='authorizing'] .plug-bulb {
+  animation-duration: 0.4s;
+}
+.plug[data-state='authorized'] .plug-bulb {
+  fill: var(--pass);
+}
+.plug[data-state='revoked'] .plug-bulb {
+  fill: var(--fail);
+}
+@keyframes blink {
+  50% { opacity: 0.25; }
+}
+.plug-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eyes 4.2s infinite;
+}
+@keyframes eyes {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.1); }
+}
+.plug-robot {
+  transform-box: view-box;
+  animation: hover-bob 3s ease-in-out infinite;
+}
+@keyframes hover-bob {
+  50% { transform: translateY(-3px); }
+}
+.plug-cable {
+  stroke: var(--ink);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.9s cubic-bezier(0.45, 0.05, 0.2, 1), stroke 0.3s;
+}
+.plug[data-state='connecting'] .plug-cable,
+.plug[data-state='authorizing'] .plug-cable,
+.plug[data-state='authorized'] .plug-cable {
+  stroke-dashoffset: 0;
+}
+.plug[data-state='authorizing'] .plug-cable {
+  stroke: var(--intaglio);
+}
+.plug[data-state='authorized'] .plug-cable {
+  stroke: var(--pass);
+}
+.plug-stub {
+  transition: opacity 0.3s;
+}
+.plug[data-state='connecting'] .plug-stub,
+.plug[data-state='authorizing'] .plug-stub,
+.plug[data-state='authorized'] .plug-stub {
+  opacity: 0;
+}
+.plug-head {
+  fill: var(--ink);
+  opacity: 0;
+  transition: opacity 0.2s 0.8s;
+}
+.plug[data-state='connecting'] .plug-head,
+.plug[data-state='authorizing'] .plug-head,
+.plug[data-state='authorized'] .plug-head {
+  opacity: 1;
+}
+.plug-socket {
+  fill: var(--ink-2);
+}
+.plug[data-state='authorizing'] .plug-socket {
+  fill: var(--intaglio);
+}
+.plug[data-state='revoked'] .plug-socket {
+  fill: var(--fail);
+}
+.plug-limits {
+  font-family: var(--mono);
+  font-size: 10px;
+  fill: var(--intaglio-ink);
+  animation: tip-in 0.4s 0.6s backwards;
+}
+.plug-badge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes pop {
+  from { transform: scale(0); }
+}
+
+/* ---- Allowed recipients, added one by one ----------------------------------------- */
+.recipients {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.recipients li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 4px 4px 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-box);
+  background: var(--paper);
+  animation: slide-in 0.25s ease-out;
+}
+.recipients code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+.recipient-pos {
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 24px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+}
+.recipients .btn.small {
+  padding: 4px 10px;
+}
+@keyframes slide-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+.recipient-add {
+  display: flex;
+  gap: 8px;
+}
+.recipient-add input {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 560px) {
+  .journey-name {
+    display: none;
+  }
+  .journey li[data-state='next'] .journey-name {
+    display: inline;
+  }
+  .tour-open {
+    padding-right: 6px;
+  }
+  .tour-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-open.fresh::after,
+  .journey li[data-state='next'] .journey-dot,
+  .journey-spin,
+  .plug-robot,
+  .plug-eyes,
+  .plug-bulb,
+  .plug-limits,
+  .plug-badge,
+  .recipients li,
+  .tip {
+    animation: none !important;
+  }
+  .tour-spot,
+  .plug-cable {
+    transition: none;
+  }
+}
+
+/* The journey bar is sticky: anything scrolled to must land below it. */
+.process,
+[data-tour] {
+  scroll-margin-top: 72px;
+}
+.field label .note {
+  font: inherit;
+  color: var(--intaglio-ink);
 }
