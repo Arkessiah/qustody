@@ -1,6 +1,8 @@
 #![cfg(test)]
 //! Signatures come from `client/scripts/gen-account-vectors.mjs` (@noble/post-quantum),
-//! so `__check_auth` is tested against an independent ML-DSA implementation.
+//! so `__check_auth` is tested against an independent ML-DSA implementation. They sign the
+//! payload followed by the account address, so accounts are deployed at the fixed addresses
+//! listed in test-vectors/addresses.txt.
 
 extern crate std;
 
@@ -17,6 +19,11 @@ const SIG65_A_WRONGCTX: &[u8] = include_bytes!("../test-vectors/mldsa65.a.wrongc
 const PK65_B: &[u8] = include_bytes!("../test-vectors/mldsa65.b.pk.bin");
 const SIG65_B: &[u8] = include_bytes!("../test-vectors/mldsa65.b.sig.bin");
 const PK87_A: &[u8] = include_bytes!("../test-vectors/mldsa87.a.pk.bin");
+const PROOF65_A: &[u8] = include_bytes!("../test-vectors/mldsa65.a.rotate-proof.bin");
+const PROOF65_B: &[u8] = include_bytes!("../test-vectors/mldsa65.b.rotate-proof.bin");
+const PROOF87_B: &[u8] = include_bytes!("../test-vectors/mldsa87.b.rotate-proof.bin");
+const ADDR_A: &str = "CCQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2CNSG";
+const ADDR_B: &str = "CCZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLFMVSWKZLEB3K";
 const SIG87_A: &[u8] = include_bytes!("../test-vectors/mldsa87.a.sig.bin");
 
 fn fixed<const N: usize>(env: &Env, b: &[u8]) -> BytesN<N> {
@@ -32,7 +39,16 @@ fn sig65(env: &Env, sig: &[u8]) -> PqSignature {
 }
 
 fn deploy(env: &Env, key: &PqKey) -> Address {
-    env.register(QustodyAccount, (key.clone(),))
+    deploy_at(env, ADDR_A, key)
+}
+
+fn deploy_at(env: &Env, strkey: &str, key: &PqKey) -> Address {
+    env.register_at(&Address::from_str(env, strkey), QustodyAccount, (key.clone(),))
+}
+
+/// Proof that the holder of key B controls it, for rotating the account at A.
+fn proof_b(env: &Env) -> PqSignature {
+    sig65(env, PROOF65_B)
 }
 
 /// Run `__check_auth` the way the host does, with a chosen payload and signature.
@@ -103,7 +119,7 @@ fn rotate_key_without_any_authorization_fails() {
     let env = Env::default();
     let account = deploy(&env, &key65(&env, PK65_A));
     let client = QustodyAccountClient::new(&env, &account);
-    assert!(client.try_rotate_key(&key65(&env, PK65_B)).is_err());
+    assert!(client.try_rotate_key(&key65(&env, PK65_B), &proof_b(&env)).is_err());
     assert_eq!(client.key(), key65(&env, PK65_A));
 }
 
@@ -121,11 +137,11 @@ fn classical_address_cannot_rotate_key() {
         invoke: &MockAuthInvoke {
             contract: &account,
             fn_name: "rotate_key",
-            args: (new_key.clone(),).into_val(&env),
+            args: (new_key.clone(), proof_b(&env)).into_val(&env),
             sub_invokes: &[],
         },
     }]);
-    assert!(client.try_rotate_key(&new_key).is_err());
+    assert!(client.try_rotate_key(&new_key, &proof_b(&env)).is_err());
     assert_eq!(client.key(), key65(&env, PK65_A));
 }
 
@@ -157,7 +173,7 @@ fn rotation_requires_exactly_the_accounts_own_authorization() {
     let account = deploy(&env, &key65(&env, PK65_A));
     let client = QustodyAccountClient::new(&env, &account);
     let new_key = key65(&env, PK65_B);
-    client.rotate_key(&new_key);
+    client.rotate_key(&new_key, &proof_b(&env));
     assert_eq!(
         env.auths(),
         std::vec![(
@@ -166,7 +182,7 @@ fn rotation_requires_exactly_the_accounts_own_authorization() {
                 function: AuthorizedFunction::Contract((
                     account.clone(),
                     Symbol::new(&env, "rotate_key"),
-                    (new_key.clone(),).into_val(&env),
+                    (new_key.clone(), proof_b(&env)).into_val(&env),
                 )),
                 sub_invocations: std::vec![],
             }
@@ -188,9 +204,43 @@ fn after_rotation_only_the_new_key_signs() {
     let env = Env::default();
     env.mock_all_auths();
     let account = deploy(&env, &key65(&env, PK65_A));
-    QustodyAccountClient::new(&env, &account).rotate_key(&key65(&env, PK65_B));
+    QustodyAccountClient::new(&env, &account).rotate_key(&key65(&env, PK65_B), &proof_b(&env));
     assert!(check(&env, &account, PAYLOAD, &sig65(&env, SIG65_A)).is_err(), "old key must stop working");
     assert_eq!(check(&env, &account, PAYLOAD, &sig65(&env, SIG65_B)), Ok(()));
+}
+
+#[test]
+fn signature_for_one_account_is_rejected_by_another_with_the_same_key() {
+    // The classic credential's payload does not include the account address. The account
+    // appends it before verifying, so a signature for A cannot be replayed at B.
+    let env = Env::default();
+    let key = key65(&env, PK65_A);
+    let a = deploy_at(&env, ADDR_A, &key);
+    let b = deploy_at(&env, ADDR_B, &key);
+    assert_eq!(check(&env, &a, PAYLOAD, &sig65(&env, SIG65_A)), Ok(()));
+    assert!(check(&env, &b, PAYLOAD, &sig65(&env, SIG65_A)).is_err());
+}
+
+#[test]
+fn rotation_needs_a_proof_made_by_the_new_key() {
+    // Rotating to key B with a proof signed by key A would leave the account under a key
+    // nobody can prove they hold; it is refused and the old key stays.
+    let env = Env::default();
+    env.mock_all_auths();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    let client = QustodyAccountClient::new(&env, &account);
+    assert!(client.try_rotate_key(&key65(&env, PK65_B), &sig65(&env, PROOF65_A)).is_err());
+    assert_eq!(client.key(), key65(&env, PK65_A));
+}
+
+#[test]
+fn rotation_proof_must_match_the_new_key_level() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let account = deploy(&env, &key65(&env, PK65_A));
+    let client = QustodyAccountClient::new(&env, &account);
+    let proof87 = PqSignature::MlDsa87(fixed(&env, PROOF87_B));
+    assert_eq!(client.try_rotate_key(&key65(&env, PK65_B), &proof87), Err(Ok(Error::ProofLevelMismatch)));
 }
 
 // Token integration. A real network run (client/scripts/transfer.mjs) proves the full path

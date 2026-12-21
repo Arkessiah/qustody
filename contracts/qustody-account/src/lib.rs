@@ -13,12 +13,16 @@ use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
     contract, contracterror, contractevent, contractimpl, contracttype,
     crypto::Hash,
+    xdr::ToXdr,
     Bytes, BytesN, ContractExecutable, Env, Vec,
 };
 
 /// FIPS 204 context string. It binds every signature to "authorize a Qustody action",
 /// so a signature the same key makes for any other purpose cannot be replayed here.
-pub const AUTH_CONTEXT: &[u8] = b"qustody/auth/v1";
+pub const AUTH_CONTEXT: &[u8] = b"qustody/auth/v2";
+
+/// Context for the proof that whoever rotates the key holds the new one.
+pub const ROTATE_CONTEXT: &[u8] = b"qustody/rotate/v1";
 
 /// Ledger close time is 5 s (network setting checked on 2026-12-20).
 const DAY_IN_LEDGERS: u32 = 17_280;
@@ -57,6 +61,8 @@ pub enum Error {
     LevelMismatch = 1,
     /// The account has no key. Cannot happen after a successful constructor.
     NoKey = 2,
+    /// The proof of possession for a new key is at a different level than the key.
+    ProofLevelMismatch = 3,
 }
 
 #[contractevent]
@@ -86,11 +92,16 @@ impl QustodyAccount {
         read_key(&env)
     }
 
-    /// Replace the verifying key. Only the current ML-DSA key can authorize this.
-    pub fn rotate_key(env: Env, new_key: PqKey) {
-        env.current_contract_address().require_auth();
+    /// Replace the verifying key. Only the current ML-DSA key can authorize this, and
+    /// `proof` must be a signature by the new key over this account's address (context
+    /// `ROTATE_CONTEXT`): rotating to a key nobody holds would lock the account for good.
+    pub fn rotate_key(env: Env, new_key: PqKey, proof: PqSignature) -> Result<(), Error> {
+        let this = env.current_contract_address();
+        this.require_auth();
+        verify(&env, &new_key, &this.to_xdr(&env), proof, ROTATE_CONTEXT).map_err(|_| Error::ProofLevelMismatch)?;
         write_key(&env, &new_key);
         KeyRotated { level: level_of(&new_key) }.publish(&env);
+        Ok(())
     }
 
     /// Replace the account's code. Only the current ML-DSA key can authorize this,
@@ -110,10 +121,12 @@ impl CustomAccountInterface for QustodyAccount {
     type Signature = PqSignature;
     type Error = Error;
 
-    /// Verify the ML-DSA signature over the payload. The payload already commits to the
-    /// network, a nonce, an expiry ledger and the full invocation tree, so the signature
-    /// authorizes exactly those calls once. An invalid signature makes the host function
-    /// trap, which fails the authorization.
+    /// Verify the ML-DSA signature over the payload followed by this account's address.
+    /// The payload commits to the network, a nonce, an expiry ledger and the full invocation
+    /// tree, so the signature authorizes exactly those calls once. Appending the address
+    /// matters because the classic credential's payload does not include it: without it, a
+    /// signature for one account would also satisfy any other account holding the same key.
+    /// An invalid signature makes the host function trap, which fails the authorization.
     fn __check_auth(
         env: Env,
         signature_payload: Hash<32>,
@@ -121,20 +134,24 @@ impl CustomAccountInterface for QustodyAccount {
         _auth_contexts: Vec<Context>,
     ) -> Result<(), Error> {
         let key = read_key(&env)?;
-        let msg = Bytes::from(signature_payload.to_bytes());
-        let ctx = Bytes::from_slice(&env, AUTH_CONTEXT);
-        match (key, signature) {
-            (PqKey::MlDsa65(pk), PqSignature::MlDsa65(sig)) => {
-                env.crypto().ml_dsa_65_verify(&pk, &msg, &sig, &ctx)
-            }
-            (PqKey::MlDsa87(pk), PqSignature::MlDsa87(sig)) => {
-                env.crypto().ml_dsa_87_verify(&pk, &msg, &sig, &ctx)
-            }
-            _ => return Err(Error::LevelMismatch),
-        }
+        let mut msg = Bytes::from(signature_payload.to_bytes());
+        msg.append(&env.current_contract_address().to_xdr(&env));
+        verify(&env, &key, &msg, signature, AUTH_CONTEXT)?;
         env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
         Ok(())
     }
+}
+
+/// Verify `sig` over `msg` with `key` under the FIPS 204 context `ctx`. Traps on a bad
+/// signature; returns `LevelMismatch` when the signature and key levels differ.
+fn verify(env: &Env, key: &PqKey, msg: &Bytes, sig: PqSignature, ctx: &[u8]) -> Result<(), Error> {
+    let ctx = Bytes::from_slice(env, ctx);
+    match (key, sig) {
+        (PqKey::MlDsa65(pk), PqSignature::MlDsa65(sig)) => env.crypto().ml_dsa_65_verify(pk, msg, &sig, &ctx),
+        (PqKey::MlDsa87(pk), PqSignature::MlDsa87(sig)) => env.crypto().ml_dsa_87_verify(pk, msg, &sig, &ctx),
+        _ => return Err(Error::LevelMismatch),
+    }
+    Ok(())
 }
 
 fn read_key(env: &Env) -> Result<PqKey, Error> {
