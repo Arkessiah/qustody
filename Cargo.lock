@@ -1373,6 +1373,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "qustody-factory"
+version = "0.1.0"
+dependencies = [
+ "qustody-account",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "r-efi"
 version = "7.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
