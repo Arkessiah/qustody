@@ -28,11 +28,12 @@ Whoever submits the transaction (a classic account or a relayer) only pays the f
 
 ## The wallet
 
-`wallet/` is a web wallet (Vite, React, TypeScript) built on the pieces above. The key is generated in the browser and the account is created through the factory; the wallet then sends XLM, and shows every step of each signature with the real data it produced.
+`wallet/` is a web wallet (Vite, React, TypeScript) built on the pieces above. The key is generated in the browser and the account is created through the factory; the wallet then holds and sends XLM and USDC (Circle's testnet USDC), and shows every step of each signature with the real data it produced.
 
 - The ML-DSA seed is the only key. It is stored in the browser encrypted with the user's password (PBKDF2-SHA256, 600,000 iterations, AES-256-GCM) and shown once as a recovery seed.
 - No fees are paid by the user's key. OpenZeppelin Channels submits each transaction; the wallet only hands it the call and the ML-DSA-signed authorization. The Channels API key stays on the server side (a proxy in `vite.config.ts`), never in the page.
 - Testnet only. "Get 10,000 test XLM" uses friendbot, which funds contract addresses directly.
+- USDC arrives at a contract address without a trustline. Sending it to a classic G… address needs one on the recipient's side; the wallet says so when it is missing.
 - English and Spanish.
 
 ```sh
