@@ -17,7 +17,14 @@ Done on testnet on 2026-12-21:
 - The same transfer signed with a different ML-DSA key is rejected (`Error(Auth, InvalidAction)`).
 - The same flow through [OpenZeppelin Channels](https://docs.openzeppelin.com/relayer/guides/stellar-channels-guide), a managed relayer that pays the fee from its own pool: [`cc346a8c…`](https://stellar.expert/explorer/testnet/tx/cc346a8ce1d01abf045d0ab9ff00248ba2fe11d6b856271c48bf0519656e9a8f). Channels receives the host function and the auth entry already signed with ML-DSA, and submits them unchanged.
 
-Whoever submits the transaction (a classic account or a relayer) only pays the fee. It signs the envelope, not the account's authorization, and has no power over the funds.
+Whoever submits the transaction (a classic account or a relayer) only pays the fee.
+
+### Creating an account needs no classical signature
+
+`contracts/qustody-factory` deploys custody accounts. The factory is the deployer, and a contract authorizes its own deployments, so no Ed25519 key signs anything for an account to exist. The deployment salt is the SHA-256 of the key, so the account address follows from the ML-DSA key alone: a wallet knows it before deploying, can receive funds there first, and can find the account again from the seed. Someone deploying your account before you is harmless; it is the same account, controlled only by your key.
+
+- Factory [`CBRHYWZG5ZVTT6DF6HLFLBZKYZN6W2JKBA4WSDT7X3LVMASJ47MKK673`](https://stellar.expert/explorer/testnet/contract/CBRHYWZG5ZVTT6DF6HLFLBZKYZN6W2JKBA4WSDT7X3LVMASJ47MKK673), deploying account Wasm `b7e9e550…a976`.
+- An account created through it, fee paid by Channels: [`ec5b9eeb…`](https://stellar.expert/explorer/testnet/tx/ec5b9eebcf3fe537fd9f76cf4b07227b5f5c33d30855517409ce209f31abc76a). Fee charged on testnet: 28,927,198 stroops (2.89 XLM), mostly the new account's storage and its first 120 days of rent. It signs the envelope, not the account's authorization, and has no power over the funds.
 
 ## Day 0: does Soroban verify ML-DSA signatures made off-chain?
 
@@ -39,7 +46,8 @@ Measured on testnet on 2026-12-20. The figures are the resources the simulation 
 Requirements: Rust with the `wasm32v1-none` target, Stellar CLI 30.x, Node 22.12 or later, pnpm.
 
 ```sh
-cargo test        # 30 tests (15 probe, 15 account), no network needed
+stellar contract build   # the factory tests deploy the built account Wasm
+cargo test               # 38 tests (15 probe, 15 account, 8 factory), no network needed
 cd client && pnpm install
 node scripts/gen-vectors.mjs && node scripts/gen-account-vectors.mjs   # regenerate the test vectors
 ```
@@ -49,7 +57,8 @@ Run it on testnet yourself:
 ```sh
 cd client
 node scripts/keygen.mjs --new                      # ML-DSA seed in ~/.config/qustody/ (mode 0600)
-scripts/deploy-testnet.sh <stellar-cli-identity>   # prints the account's C… address
+node scripts/create-account.mjs --factory CBRHYWZG5ZVTT6DF6HLFLBZKYZN6W2JKBA4WSDT7X3LVMASJ47MKK673
+                                                   # via Channels; or scripts/deploy-testnet.sh <identity>
 # fund the account, then:
 QUSTODY_FEE_PAYER_SECRET=$(stellar keys show <identity>) \
   node scripts/transfer.mjs --account C... --to G... --amount 50000000
