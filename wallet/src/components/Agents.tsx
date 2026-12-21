@@ -141,7 +141,7 @@ export function Agents({ t, account, ledger, busy, onCreate, onRevoke }: Props) 
   if (mode.kind === 'review') {
     const s = mode.scope;
     const until = ledger ? new Date(Date.now() + (s.expiresLedger - ledger) * LEDGER_SECONDS * 1000).toLocaleString() : '';
-    const windowText = a.windows[windowKey];
+    const windowText = a.windowsEvery[windowKey];
     const to = s.recipients.length ? `${a.onlyTo} ${s.recipients.map((r) => short(r, 4)).join(', ')}` : a.anyone;
     return (
       <div className="panel">

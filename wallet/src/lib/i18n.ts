@@ -44,6 +44,7 @@ interface Copy {
     budget: string;
     window: string;
     windows: { hour: string; day: string; week: string };
+    windowsEvery: { hour: string; day: string; week: string };
     expiry: string;
     expiries: { day: string; week: string; month: string };
     review: string;
@@ -182,6 +183,7 @@ const en: Copy = {
     budget: 'Budget per period',
     window: 'Period',
     windows: { hour: '1 hour', day: '1 day', week: '1 week' },
+    windowsEvery: { hour: 'hour', day: 'day', week: 'week' },
     expiry: 'Key expires after',
     expiries: { day: '1 day', week: '7 days', month: '30 days' },
     review: 'Review limits',
@@ -383,6 +385,7 @@ const es: Copy = {
     budget: 'Presupuesto por periodo',
     window: 'Periodo',
     windows: { hour: '1 hora', day: '1 día', week: '1 semana' },
+    windowsEvery: { hour: 'hora', day: 'día', week: 'semana' },
     expiry: 'La clave caduca tras',
     expiries: { day: '1 día', week: '7 días', month: '30 días' },
     review: 'Revisar límites',

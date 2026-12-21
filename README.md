@@ -40,7 +40,7 @@ Requirements: Rust with the `wasm32v1-none` target, Stellar CLI 30.x, Node 22.12
 7. **Rotate the key.** The current key signs the change and the new key proves it is held. The rosette changes, the old key stops working, and the next transfer is signed with the new one.
 8. **Give an agent a key.** Open *Agents*, set its limits, read the summary ("can spend at most 0.50 USDC per payment and 2.00 USDC every day, only to …, until …"), approve and sign with the main key. The wallet shows the agent's key once, with the MCP configuration to paste. Then point an MCP client at `agent/src/mcp.mjs` and ask it to fetch `https://qustody-site.vercel.app/api/paid/pq-brief`, a paid API that costs 0.05 USDC: it pays with the session key. Ask for `https://qustody-site.vercel.app/api/paid/pq-report`, which costs 1 USDC, and it refuses: that is over its 0.5 cap. Revoke it from the wallet and the next payment is refused.
 
-Steps 1–7 were tested end to end on testnet in Chromium and WebKit (Safari's engine), at desktop and phone widths; step 8 in Chromium.
+All eight steps were tested end to end on testnet in Chromium and WebKit (Safari's engine); steps 1–7 also at phone widths.
 
 ## Architecture
 
