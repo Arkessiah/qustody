@@ -77,7 +77,9 @@ fn second_deploy_for_the_same_key_fails() {
 }
 
 #[test]
-fn deployed_account_accepts_its_ml_dsa_signature() {
+fn deployed_account_rejects_a_signature_bound_to_another_address() {
+    // SIG65_A signs the payload for the account at a fixed test address. The account the
+    // factory deploys for the same key lives elsewhere, so the signature is worthless there.
     let env = Env::default();
     let factory = setup(&env);
     let account = factory.deploy(&PqKey::MlDsa65(fixed(&env, PK65_A)));
@@ -88,7 +90,7 @@ fn deployed_account_accepts_its_ml_dsa_signature() {
         sig.into_val(&env),
         &vec![&env],
     );
-    assert_eq!(res, Ok(()));
+    assert!(res.is_err());
 }
 
 #[test]

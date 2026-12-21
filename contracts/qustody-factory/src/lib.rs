@@ -27,6 +27,11 @@ pub enum PqKey {
     MlDsa87(BytesN<2592>),
 }
 
+/// Same policy as the accounts: 5-second ledgers, extend below 30 days to 120.
+const DAY_IN_LEDGERS: u32 = 17_280;
+const TTL_THRESHOLD: u32 = 30 * DAY_IN_LEDGERS;
+const TTL_EXTEND_TO: u32 = 120 * DAY_IN_LEDGERS;
+
 #[contracttype]
 enum DataKey {
     AccountWasm,
@@ -49,6 +54,7 @@ impl QustodyFactory {
     /// `account_wasm` is the hash of an already uploaded qustody-account Wasm.
     pub fn __constructor(env: Env, account_wasm: BytesN<32>) {
         env.storage().instance().set(&DataKey::AccountWasm, &account_wasm);
+        env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
     }
 
     /// The account code this factory deploys.
@@ -73,6 +79,8 @@ impl QustodyFactory {
             .with_current_contract(salt(&env, &key))
             .deploy_contract(ContractExecutable::Wasm(wasm_hash(&env)), (key,));
         AccountDeployed { account: account.clone(), level }.publish(&env);
+        // Each deployment keeps the factory alive, so it does not archive while in use.
+        env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
         account
     }
 }
