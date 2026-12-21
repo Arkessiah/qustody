@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Agents } from './components/Agents';
 import { Backup, CreateWallet, Unlock } from './components/Onboarding';
 import { Process, type ProcessData } from './components/Process';
 import { Rosette } from './components/Rosette';
@@ -7,7 +8,12 @@ import {
   accountAddress,
   accountExists,
   accountKey,
+  addSession,
+  revokeSession,
   rotateKey,
+  type AgentScope,
+  type Settled,
+  type TransferStages,
   deployAccount,
   fundWithFriendbot,
   latestLedger,
@@ -50,9 +56,9 @@ export function App() {
   const [rotatePw, setRotatePw] = useState('');
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [ledger, setLedger] = useState<number | null>(null);
-  const [busy, setBusy] = useState<'' | 'fund' | 'activate' | 'send' | 'rotate'>('');
+  const [busy, setBusy] = useState<'' | 'fund' | 'activate' | 'send' | 'rotate' | 'agent'>('');
   const [toast, setToast] = useState('');
-  const [panel, setPanel] = useState<'' | 'send' | 'receive' | 'rotate'>('');
+  const [panel, setPanel] = useState<'' | 'send' | 'receive' | 'rotate' | 'agents'>('');
   const [asset, setAsset] = useState<TokenCode>('XLM');
   const [to, setTo] = useState('');
   const [amount, setAmount] = useState('5');
@@ -223,6 +229,40 @@ export function App() {
     }
   }
 
+  /**
+   * Run one of the account's own calls (add or revoke a session) through the step-by-step
+   * view. Resolves to what the call returned once settled, or null if it did not settle.
+   */
+  async function runAccountCall(kind: 'session' | 'revoke', run: (st: TransferStages) => Promise<void>): Promise<{ value: unknown } | null> {
+    if (!wallet) return null;
+    setBusy('agent');
+    stepMode.current = true;
+    openProcess();
+    setProcess((p) => (p ? { ...p, kind } : p));
+    let result: { value: unknown } | null = null;
+    try {
+      await run({ ...stages, onSettled: async (s: Settled) => { result = { value: s.value }; await stages.onSettled(s); } });
+      return result;
+    } catch (err) {
+      fail(err);
+      return null;
+    } finally {
+      setWaiting(false);
+      setBusy('');
+    }
+  }
+
+  async function createAgent(sessionPublicKey: Uint8Array, scope: AgentScope): Promise<number | null> {
+    if (!wallet) return null;
+    const r = await runAccountCall('session', (st) => addSession({ key: wallet.key, account: wallet.account, sessionPublicKey, scope, stages: st }));
+    return r && typeof r.value === 'number' ? r.value : null;
+  }
+
+  async function revokeAgent(id: number): Promise<boolean> {
+    if (!wallet) return false;
+    return (await runAccountCall('revoke', (st) => revokeSession({ key: wallet.key, account: wallet.account, id, stages: st }))) !== null;
+  }
+
   async function send(e: FormEvent) {
     e.preventDefault();
     if (!wallet) return;
@@ -390,6 +430,11 @@ export function App() {
                 {t.receive}
               </button>
               {wallet.exists && (
+                <button type="button" className="btn" disabled={!!busy} aria-expanded={panel === 'agents'} onClick={() => setPanel(panel === 'agents' ? '' : 'agents')}>
+                  {t.agents.tab}
+                </button>
+              )}
+              {wallet.exists && (
                 <button type="button" className="btn" disabled={!!busy} aria-expanded={panel === 'rotate'} onClick={() => setPanel(panel === 'rotate' ? '' : 'rotate')}>
                   {t.rotate}
                 </button>
@@ -407,6 +452,9 @@ export function App() {
                 <p className="seed">{wallet.account}</p>
                 <p className="note">{t.receivePanel.body}</p>
               </div>
+            )}
+            {panel === 'agents' && wallet.exists && (
+              <Agents t={t} account={wallet.account} ledger={ledger} busy={!!busy} onCreate={createAgent} onRevoke={revokeAgent} />
             )}
             {panel === 'rotate' && wallet.exists && (
               <form className="panel" onSubmit={rotate}>
@@ -479,7 +527,7 @@ export function App() {
               viewing={viewing}
               onView={setViewing}
               waiting={waiting}
-              running={busy === 'send' || busy === 'rotate'}
+              running={busy === 'send' || busy === 'rotate' || busy === 'agent'}
               onNext={() => release(false)}
               onRunAll={() => release(true)}
               onClose={() => setProcess(null)}

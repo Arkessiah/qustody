@@ -5,7 +5,7 @@ import { toHex } from '../lib/vault';
 import { Bytes, Meters, SizeBars, short } from './Visuals';
 
 export interface ProcessData {
-  kind: 'transfer' | 'rotate';
+  kind: 'transfer' | 'rotate' | 'session' | 'revoke';
   publicKey: Uint8Array;
   account: string;
   deployTx?: string;
@@ -108,6 +108,10 @@ export function Process(props: Props) {
 function bodyFor(t: Copy, kind: ProcessData['kind'], i: number): string {
   if (kind === 'rotate' && i === 2) return t.rotateStages.payload;
   if (kind === 'rotate' && i === 5) return t.rotateStages.settled;
+  if (kind === 'session' && i === 2) return t.agentStages.addPayload;
+  if (kind === 'session' && i === 5) return t.agentStages.addSettled;
+  if (kind === 'revoke' && i === 2) return t.agentStages.revokePayload;
+  if (kind === 'revoke' && i === 5) return t.agentStages.revokeSettled;
   return t.stages[i].body;
 }
 

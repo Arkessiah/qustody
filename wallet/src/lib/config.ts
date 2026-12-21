@@ -10,8 +10,8 @@ export const EXPLORER = 'https://stellar.expert/explorer/testnet';
  */
 export const RELAY_PATH = import.meta.env.VITE_RELAY_PATH ?? '/relay';
 
-/** qustody-factory on testnet, deploying account Wasm d0cdec38…e781. */
-export const FACTORY_ID = 'CCOEE62UULF5DHNI5T7A6IVW3PLMEZAM2BCIOGHWGAFGSQJMM3GZUX2J';
+/** qustody-factory on testnet, deploying account Wasm 835bd5bd…94fd (v3, session keys). */
+export const FACTORY_ID = 'CDKDIO5YNHAPAFE5JOJLEDZ26GYZLC2QXPBLD6YH3ZBCZSNXDVUZR5R5';
 export const XLM_SAC = Asset.native().contractId(NETWORK_PASSPHRASE);
 /** Circle's testnet USDC (issuer GBBD47IF…LFLA5) through its Stellar Asset Contract. */
 export const USDC_SAC = 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA';

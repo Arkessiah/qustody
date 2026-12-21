@@ -625,6 +625,44 @@ h1 {
   color: var(--paper);
 }
 
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.field select {
+  font: 500 1rem var(--sans);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px solid var(--ink-2);
+  border-radius: var(--radius-box);
+  padding: 10px 12px;
+}
+.review-summary {
+  font-size: var(--step-1);
+  line-height: 1.4;
+  border-left: 3px solid var(--intaglio);
+  padding-left: 14px;
+}
+.agents {
+  list-style: none;
+  padding: 0;
+}
+.agents li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.seed.code {
+  white-space: pre;
+  overflow-x: auto;
+  word-break: normal;
+  font-size: 0.75rem;
+}
+
 /* ---- Layout breakpoints ------------------------------------------------------------ */
 @media (max-width: 860px) {
   .hero,
@@ -645,6 +683,9 @@ h1 {
   .bar .track {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+  .field-row {
+    grid-template-columns: 1fr;
   }
 }
 @media (max-width: 420px) {

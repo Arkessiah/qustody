@@ -104,6 +104,8 @@ export interface Settled {
   hash: string;
   ledger: number;
   feeCharged: string;
+  /** What the invoked function returned, e.g. the id add_session assigned. */
+  value?: unknown;
 }
 
 async function relay(op: Op, auth: xdr.SorobanAuthorizationEntry[]): Promise<Settled> {
@@ -121,7 +123,12 @@ async function relay(op: Op, auth: xdr.SorobanAuthorizationEntry[]): Promise<Set
   const txHash: string = body.data.hash;
   const final = await withRetry(() => server.pollTransaction(txHash, { attempts: 30 }));
   if (final.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`transaction ended as ${final.status}`);
-  return { hash: txHash, ledger: final.ledger, feeCharged: String(final.resultXdr.feeCharged) };
+  return {
+    hash: txHash,
+    ledger: final.ledger,
+    feeCharged: String(final.resultXdr.feeCharged),
+    value: final.returnValue ? scValToNative(final.returnValue) : undefined,
+  };
 }
 
 /** Deploy through the factory. No signature is needed: the factory authorizes itself. */
@@ -258,6 +265,75 @@ export function rotateKey(opts: { key: MlDsaKey; account: string; newKey: MlDsaK
   );
 }
 
+
+/** What a session key may do, as the user sets it. Amounts in the token's smallest unit. */
+export interface AgentScope {
+  token: TokenCode;
+  recipients: string[];
+  maxPerPayment: bigint;
+  budget: bigint;
+  windowLedgers: number;
+  expiresLedger: number;
+}
+
+/** SessionScope is a struct: a map with its field names in sorted order. */
+function scopeScVal(scope: AgentScope): xdr.ScVal {
+  const entry = (k: string, v: xdr.ScVal) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val: v });
+  return xdr.ScVal.scvMap([
+    entry('budget', nativeToScVal(scope.budget, { type: 'i128' })),
+    entry('expires', xdr.ScVal.scvU32(scope.expiresLedger)),
+    entry('max_per_payment', nativeToScVal(scope.maxPerPayment, { type: 'i128' })),
+    entry('recipients', xdr.ScVal.scvVec(scope.recipients.map((r) => new Address(r).toScVal()))),
+    entry('token', new Address(TOKENS[scope.token]).toScVal()),
+    entry('window', xdr.ScVal.scvU32(scope.windowLedgers)),
+  ]);
+}
+
+/**
+ * Give a session key (for an AI agent) a bounded scope. The main key signs; the account
+ * itself will refuse anything the session tries outside that scope.
+ */
+export function addSession(opts: { key: MlDsaKey; account: string; sessionPublicKey: Uint8Array; scope: AgentScope; stages: TransferStages }): Promise<void> {
+  return authorizeAndSubmit(
+    { contract: opts.account, fn: 'add_session', args: [mlDsa65ScVal(opts.sessionPublicKey), scopeScVal(opts.scope)] },
+    { ...opts, attacker: false },
+  );
+}
+
+/** Remove a session key at once. The main key signs. */
+export function revokeSession(opts: { key: MlDsaKey; account: string; id: number; stages: TransferStages }): Promise<void> {
+  return authorizeAndSubmit({ contract: opts.account, fn: 'revoke_session', args: [xdr.ScVal.scvU32(opts.id)] }, { ...opts, attacker: false });
+}
+
+export interface AgentSessionInfo {
+  id: number;
+  token: TokenCode | string;
+  recipients: string[];
+  maxPerPayment: bigint;
+  budget: bigint;
+  windowLedgers: number;
+  expiresLedger: number;
+  available: bigint;
+}
+
+/** A session as the account stores it, plus what it can spend right now; null if gone. */
+export async function agentSession(account: string, id: number): Promise<AgentSessionInfo | null> {
+  const value = await read<[{ scope: Record<string, unknown> }, unknown] | null>(invoke(account, 'session', [xdr.ScVal.scvU32(id)]));
+  if (!value) return null;
+  const scope = value[0].scope as { token: string; recipients: string[]; max_per_payment: bigint; budget: bigint; window: number; expires: number };
+  const available = BigInt(await read<bigint>(invoke(account, 'available', [xdr.ScVal.scvU32(id)])));
+  const token = (Object.entries(TOKENS).find(([, c]) => c === scope.token)?.[0] as TokenCode | undefined) ?? scope.token;
+  return {
+    id,
+    token,
+    recipients: scope.recipients,
+    maxPerPayment: BigInt(scope.max_per_payment),
+    budget: BigInt(scope.budget),
+    windowLedgers: Number(scope.window),
+    expiresLedger: Number(scope.expires),
+    available,
+  };
+}
 
 /** The public key the account currently holds. */
 export async function accountKey(account: string): Promise<Uint8Array> {

@@ -27,6 +27,47 @@ interface Copy {
   rotate: string;
   rotatePanel: { title: string; body: string; password: string; go: string; running: string; wrong: string; verified: string };
   rotateStages: { payload: string; settled: string };
+  agentStages: { addPayload: string; addSettled: string; revokePayload: string; revokeSettled: string };
+  agents: {
+    tab: string;
+    title: string;
+    lead: string;
+    none: string;
+    create: string;
+    label: string;
+    labelHint: string;
+    asset: string;
+    recipients: string;
+    recipientsHint: string;
+    anyWarning: string;
+    maxPerPayment: string;
+    budget: string;
+    window: string;
+    windows: { hour: string; day: string; week: string };
+    expiry: string;
+    expiries: { day: string; week: string; month: string };
+    review: string;
+    reviewTitle: string;
+    summary: (p: { label: string; max: string; budget: string; asset: string; window: string; to: string; until: string }) => string;
+    cannot: string;
+    approve: string;
+    sign: string;
+    back: string;
+    issuedTitle: string;
+    issuedLead: string;
+    agentKey: string;
+    download: string;
+    config: string;
+    done: string;
+    available: string;
+    expiresIn: string;
+    expired: string;
+    revoke: string;
+    revoked: string;
+    anyone: string;
+    onlyTo: string;
+    invalid: string;
+  };
   getXlm: string;
   activate: string;
   activating: string;
@@ -119,7 +160,54 @@ const en: Copy = {
   rotateStages: {
     payload: 'This time the call to approve is rotate_key on your own account, carrying the new public key. The same nonce and expiry rules apply, so this signature can change the key once and nothing else.',
     settled: 'Settled. The account checked the old key one last time and stored the new one. Signatures from the old key are now refused, exactly like an attacker\'s.',
+  },  agentStages: {
+    addPayload: "This time the call to approve is add_session on your own account: the agent's public key and the limits you reviewed. Your main key signs it; the agent's key never could.",
+    addSettled: "Settled. The agent's key now exists with exactly these limits. The account itself checks every payment it signs against them.",
+    revokePayload: 'The call to approve is revoke_session on your own account. Your main key signs it.',
+    revokeSettled: "Settled. The agent's key is gone; anything it signs from now on is refused.",
   },
+  agents: {
+    tab: 'Agents',
+    title: 'Keys for AI agents',
+    lead: 'Give an agent its own post-quantum key with limits the account enforces itself: one asset, a cap per payment, a budget per period, optional recipients and an expiry. Your main key stays with you; the agent can never change its limits, your key or the account code.',
+    none: 'No agent keys yet.',
+    create: 'New agent key',
+    label: 'Name',
+    labelHint: 'Only for you, e.g. "research agent"',
+    asset: 'Asset it may spend',
+    recipients: 'Allowed recipients (one per line)',
+    recipientsHint: 'Leave empty to allow any recipient.',
+    anyWarning: 'Any recipient: the agent could pay anyone, within its limits.',
+    maxPerPayment: 'Most per payment',
+    budget: 'Budget per period',
+    window: 'Period',
+    windows: { hour: '1 hour', day: '1 day', week: '1 week' },
+    expiry: 'Key expires after',
+    expiries: { day: '1 day', week: '7 days', month: '30 days' },
+    review: 'Review limits',
+    reviewTitle: 'Approve these limits',
+    summary: ({ label, max, budget, asset, window, to, until }) =>
+      `"${label}" can spend at most ${max} ${asset} per payment and ${budget} ${asset} every ${window}, ${to}, until ${until}.`,
+    cannot: 'It can never change these limits, create other keys, rotate your key or upgrade the account.',
+    approve: 'I approve these limits',
+    sign: 'Sign with my main key',
+    back: 'Back',
+    issuedTitle: 'Give this key to your agent',
+    issuedLead: 'This is the only time it is shown. Save it where the agent runs (for example ~/.config/qustody/agent-session.seed, mode 0600). Anyone with it can spend within these limits, and nothing more.',
+    agentKey: 'Agent key (32-byte seed)',
+    download: 'Download key file',
+    config: 'MCP server configuration',
+    done: 'Done',
+    available: 'available now',
+    expiresIn: 'expires in',
+    expired: 'expired',
+    revoke: 'Revoke',
+    revoked: 'Revoked or expired',
+    anyone: 'to any recipient',
+    onlyTo: 'only to',
+    invalid: 'Check the amounts: positive, and the cap no larger than the budget. Recipients must be Stellar addresses.',
+  },
+
   getXlm: 'Get 10,000 test XLM',
   activate: 'Activate account',
   activating: 'Activating…',
@@ -273,7 +361,54 @@ const es: Copy = {
   rotateStages: {
     payload: 'Esta vez la llamada a aprobar es rotate_key sobre tu propia cuenta, con la clave pública nueva. Rigen el mismo nonce y la misma caducidad, así que esta firma solo puede cambiar la clave una vez y nada más.',
     settled: 'Liquidada. La cuenta comprobó la clave antigua por última vez y guardó la nueva. Las firmas de la clave antigua ahora se rechazan, igual que las de un atacante.',
+  },  agentStages: {
+    addPayload: 'Esta vez la llamada a aprobar es add_session sobre tu propia cuenta: la clave pública del agente y los límites que revisaste. La firma tu clave principal; la del agente nunca podría.',
+    addSettled: 'Liquidada. La clave del agente ya existe con exactamente estos límites. La propia cuenta comprueba contra ellos cada pago que firme.',
+    revokePayload: 'La llamada a aprobar es revoke_session sobre tu propia cuenta. La firma tu clave principal.',
+    revokeSettled: 'Liquidada. La clave del agente ya no existe; todo lo que firme a partir de ahora se rechaza.',
   },
+  agents: {
+    tab: 'Agentes',
+    title: 'Claves para agentes de IA',
+    lead: 'Da a un agente su propia clave poscuántica con límites que impone la propia cuenta: un activo, un máximo por pago, un presupuesto por periodo, destinatarios opcionales y una caducidad. Tu clave principal se queda contigo; el agente nunca puede cambiar sus límites, tu clave ni el código de la cuenta.',
+    none: 'Aún no hay claves de agente.',
+    create: 'Nueva clave de agente',
+    label: 'Nombre',
+    labelHint: 'Solo para ti, p. ej. «agente de investigación»',
+    asset: 'Activo que puede gastar',
+    recipients: 'Destinatarios permitidos (uno por línea)',
+    recipientsHint: 'Déjalo vacío para permitir cualquier destinatario.',
+    anyWarning: 'Cualquier destinatario: el agente podría pagar a cualquiera, dentro de sus límites.',
+    maxPerPayment: 'Máximo por pago',
+    budget: 'Presupuesto por periodo',
+    window: 'Periodo',
+    windows: { hour: '1 hora', day: '1 día', week: '1 semana' },
+    expiry: 'La clave caduca tras',
+    expiries: { day: '1 día', week: '7 días', month: '30 días' },
+    review: 'Revisar límites',
+    reviewTitle: 'Aprueba estos límites',
+    summary: ({ label, max, budget, asset, window, to, until }) =>
+      `«${label}» puede gastar como mucho ${max} ${asset} por pago y ${budget} ${asset} cada ${window}, ${to}, hasta el ${until}.`,
+    cannot: 'Nunca podrá cambiar estos límites, crear otras claves, rotar tu clave ni actualizar la cuenta.',
+    approve: 'Apruebo estos límites',
+    sign: 'Firmar con mi clave principal',
+    back: 'Volver',
+    issuedTitle: 'Da esta clave a tu agente',
+    issuedLead: 'Es la única vez que se muestra. Guárdala donde corre el agente (por ejemplo ~/.config/qustody/agent-session.seed, con permisos 0600). Quien la tenga puede gastar dentro de estos límites, y nada más.',
+    agentKey: 'Clave del agente (semilla de 32 bytes)',
+    download: 'Descargar fichero de clave',
+    config: 'Configuración del servidor MCP',
+    done: 'Hecho',
+    available: 'disponible ahora',
+    expiresIn: 'caduca en',
+    expired: 'caducada',
+    revoke: 'Revocar',
+    revoked: 'Revocada o caducada',
+    anyone: 'a cualquier destinatario',
+    onlyTo: 'solo a',
+    invalid: 'Revisa las cantidades: positivas, y el máximo no mayor que el presupuesto. Los destinatarios deben ser direcciones de Stellar.',
+  },
+
   getXlm: 'Recibir 10.000 XLM de prueba',
   activate: 'Activar cuenta',
   activating: 'Activando…',
