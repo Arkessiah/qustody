@@ -8,7 +8,7 @@ import { ml_dsa65, ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
 import { Address, authorizeEntry, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 
 // Must match AUTH_CONTEXT in contracts/qustody-account/src/lib.rs.
-export const AUTH_CONTEXT = new TextEncoder().encode('qustody/auth/v1');
+export const AUTH_CONTEXT = new TextEncoder().encode('qustody/auth/v2');
 
 export const LEVELS = {
   65: { alg: ml_dsa65, variant: 'MlDsa65' },
@@ -47,7 +47,8 @@ export function pqEnumScVal(variant, bytes) {
  * Sign every authorization entry whose credentials name `account` with the ML-DSA key.
  * Entries for other addresses are returned unchanged. The payload the SDK hands to the
  * callback is sha256 of the network id, nonce, expiry ledger and invocation tree, which is
- * exactly what the host passes to `__check_auth`.
+ * exactly what the host passes to `__check_auth`; the account verifies it followed by its
+ * own address, so the signature is valid for this account only.
  */
 export async function signAccountAuth(entries, { account, key, validUntilLedger, networkPassphrase }) {
   let signed = 0;
@@ -63,7 +64,8 @@ export async function signAccountAuth(entries, { account, key, validUntilLedger,
       await authorizeEntry(
         entry,
         async (_preimage, payload) => {
-          const sig = key.alg.sign(payload, key.secretKey, { context: AUTH_CONTEXT });
+          const msg = Buffer.concat([Buffer.from(payload), accountAddressXdr(account)]);
+          const sig = key.alg.sign(msg, key.secretKey, { context: AUTH_CONTEXT });
           return { signatureScVal: pqEnumScVal(key.variant, sig) };
         },
         validUntilLedger,
@@ -74,6 +76,11 @@ export async function signAccountAuth(entries, { account, key, validUntilLedger,
   }
   if (signed === 0) throw new Error(`no authorization entry asks for ${account}`);
   return out;
+}
+
+/** The account address as the contract appends it: ScVal XDR. */
+export function accountAddressXdr(account) {
+  return new Address(account).toScVal().toXDR();
 }
 
 // Address-based credential variants (SDK 17 XDR). Source-account credentials need no
