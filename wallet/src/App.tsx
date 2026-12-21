@@ -6,6 +6,8 @@ import { short } from './components/Visuals';
 import {
   accountAddress,
   accountExists,
+  accountKey,
+  rotateKey,
   deployAccount,
   fundWithFriendbot,
   latestLedger,
@@ -15,7 +17,7 @@ import {
 } from './lib/chain';
 import type { TokenCode } from './lib/config';
 import { COPY, type Lang } from './lib/i18n';
-import { forgetVault, hasVault, keyFromSeed, openVault, toHex, type MlDsaKey } from './lib/vault';
+import { forgetVault, hasVault, keyFromSeed, newSeed, openVault, saveVault, toHex, type MlDsaKey } from './lib/vault';
 
 type Screen = 'create' | 'backup' | 'unlock' | 'wallet';
 
@@ -56,11 +58,14 @@ export function App() {
   const t = COPY[lang];
   const [screen, setScreen] = useState<Screen>(hasVault() ? 'unlock' : 'create');
   const [pendingSeed, setPendingSeed] = useState<Uint8Array | null>(null);
+  /** Set after a rotation: the backup screen then shows the address next to the new seed. */
+  const [rotatedAccount, setRotatedAccount] = useState<string | null>(null);
+  const [rotatePw, setRotatePw] = useState('');
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [ledger, setLedger] = useState<number | null>(null);
-  const [busy, setBusy] = useState<'' | 'fund' | 'activate' | 'send'>('');
+  const [busy, setBusy] = useState<'' | 'fund' | 'activate' | 'send' | 'rotate'>('');
   const [toast, setToast] = useState('');
-  const [panel, setPanel] = useState<'' | 'send' | 'receive'>('');
+  const [panel, setPanel] = useState<'' | 'send' | 'receive' | 'rotate'>('');
   const [asset, setAsset] = useState<TokenCode>('XLM');
   const [to, setTo] = useState('');
   const [amount, setAmount] = useState('5');
@@ -114,9 +119,10 @@ export function App() {
     setWallet((prev) => (prev && prev.account === w.account ? { ...prev, exists, balances } : prev));
   }, []);
 
-  async function enter(seed: Uint8Array) {
+  /** `knownAccount` is needed only after a rotation, when the address no longer follows from the key. */
+  async function enter(seed: Uint8Array, knownAccount?: string) {
     const key = keyFromSeed(seed);
-    const account = await accountAddress(key.publicKey);
+    const account = knownAccount ?? (await accountAddress(key.publicKey));
     const w: Wallet = { key, account, exists: false, balances: null };
     setWallet(w);
     setScreen('wallet');
@@ -171,10 +177,63 @@ export function App() {
 
   function openProcess() {
     if (!wallet) return;
-    setProcess({ publicKey: wallet.key.publicKey, account: wallet.account, deployTx: wallet.deployTx });
+    setProcess({ kind: 'transfer', publicKey: wallet.key.publicKey, account: wallet.account, deployTx: wallet.deployTx });
     setReached(1);
     setViewing(0);
     requestAnimationFrame(() => processRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
+  const stages = {
+    onPayload: (payload: ProcessData['payload'] & object) => advance(2, { payload }),
+    onSignature: (signature: ProcessData['signature'] & object) => advance(3, { signature }),
+    onVerify: (verify: ProcessData['verify'] & object) => advance(4, { verify }),
+    onSettled: async (settled: ProcessData['settled'] & object) => {
+      setProcess((p) => (p ? { ...p, settled } : p));
+      setReached(5);
+      setViewing(5);
+    },
+  };
+
+  async function rotate(e: FormEvent) {
+    e.preventDefault();
+    if (!wallet) return;
+    try {
+      await openVault(rotatePw);
+    } catch {
+      return setError(t.rotatePanel.wrong);
+    }
+    setBusy('rotate');
+    stepMode.current = true;
+    openProcess();
+    setProcess((p) => (p ? { ...p, kind: 'rotate' } : p));
+    const seed = newSeed();
+    const next = keyFromSeed(seed);
+    try {
+      let settled = false;
+      await rotateKey({
+        key: wallet.key,
+        account: wallet.account,
+        newKey: next,
+        stages: { ...stages, onSettled: async (s) => { settled = true; await stages.onSettled(s); } },
+      });
+      if (!settled) return;
+      // Trust the chain, not the receipt: read the key back before replacing the local one.
+      const onChain = await accountKey(wallet.account);
+      if (toHex(onChain) !== toHex(next.publicKey)) throw new Error('the account does not hold the new key');
+      await saveVault(seed, rotatePw, wallet.account);
+      setWallet({ ...wallet, key: next });
+      setRotatePw('');
+      setPanel('');
+      flash(t.rotatePanel.verified);
+      setPendingSeed(seed);
+      setRotatedAccount(wallet.account);
+      setScreen('backup');
+    } catch (err) {
+      fail(err);
+    } finally {
+      setWaiting(false);
+      setBusy('');
+    }
   }
 
   async function send(e: FormEvent) {
@@ -197,16 +256,7 @@ export function App() {
         to: to.trim(),
         stroops,
         attacker,
-        stages: {
-          onPayload: (payload) => advance(2, { payload }),
-          onSignature: (signature) => advance(3, { signature }),
-          onVerify: (verify) => advance(4, { verify }),
-          onSettled: async (settled) => {
-            setProcess((p) => (p ? { ...p, settled } : p));
-            setReached(5);
-            setViewing(5);
-          },
-        },
+        stages,
       });
       await refresh(wallet);
     } catch (err) {
@@ -254,11 +304,11 @@ export function App() {
             {screen === 'create' && (
               <CreateWallet
                 t={t}
-                onReady={(seed, isNew) => {
+                onReady={(seed, isNew, account) => {
                   if (isNew) {
                     setPendingSeed(seed);
                     setScreen('backup');
-                  } else enter(seed).catch(fail);
+                  } else enter(seed, account).catch(fail);
                 }}
               />
             )}
@@ -266,9 +316,12 @@ export function App() {
               <Backup
                 t={t}
                 seed={pendingSeed}
+                account={rotatedAccount ?? undefined}
                 onDone={() => {
-                  enter(pendingSeed).catch(fail);
+                  if (rotatedAccount) setScreen('wallet');
+                  else enter(pendingSeed).catch(fail);
                   setPendingSeed(null);
+                  setRotatedAccount(null);
                 }}
               />
             )}
@@ -277,7 +330,8 @@ export function App() {
                 t={t}
                 onUnlock={async (pw) => {
                   try {
-                    await enter(await openVault(pw));
+                    const vault = await openVault(pw);
+                    await enter(vault.seed, vault.account);
                     return true;
                   } catch {
                     return false;
@@ -291,8 +345,18 @@ export function App() {
             )}
           </section>
           <section className="rosette-panel">
-            <Rosette publicKey={SAMPLE_PATTERN} label={t.process.sample} />
-            <p className="rosette-caption">{t.process.sample}</p>
+            {rotatedAccount && wallet ? (
+              // After a rotation the new key draws its own rosette, right next to its seed.
+              <>
+                <Rosette key={toHex(wallet.key.publicKey.slice(0, 8))} publicKey={wallet.key.publicKey} label={t.rosetteCaption} />
+                <p className="rosette-caption">{t.rosetteCaption}</p>
+              </>
+            ) : (
+              <>
+                <Rosette publicKey={SAMPLE_PATTERN} label={t.process.sample} />
+                <p className="rosette-caption">{t.process.sample}</p>
+              </>
+            )}
           </section>
         </main>
         {toast && <p className="toast" role="status">{toast}</p>}
@@ -338,6 +402,11 @@ export function App() {
               <button type="button" className="btn" aria-expanded={panel === 'receive'} onClick={() => setPanel(panel === 'receive' ? '' : 'receive')}>
                 {t.receive}
               </button>
+              {wallet.exists && (
+                <button type="button" className="btn" disabled={!!busy} aria-expanded={panel === 'rotate'} onClick={() => setPanel(panel === 'rotate' ? '' : 'rotate')}>
+                  {t.rotate}
+                </button>
+              )}
               <button type="button" className="btn" disabled={!!busy} onClick={fund}>
                 {busy === 'fund' ? t.funding : t.getXlm}
               </button>
@@ -351,6 +420,21 @@ export function App() {
                 <p className="seed">{wallet.account}</p>
                 <p className="note">{t.receivePanel.body}</p>
               </div>
+            )}
+            {panel === 'rotate' && wallet.exists && (
+              <form className="panel" onSubmit={rotate}>
+                <h2 className="panel-title">{t.rotatePanel.title}</h2>
+                <p className="note">{t.rotatePanel.body}</p>
+                <div className="field">
+                  <label htmlFor="rotate-pw">{t.rotatePanel.password}</label>
+                  <input id="rotate-pw" type="password" autoComplete="current-password" value={rotatePw} onChange={(e) => setRotatePw(e.target.value)} />
+                </div>
+                <div className="actions">
+                  <button type="submit" className="btn primary" disabled={!!busy || !rotatePw}>
+                    {busy === 'rotate' ? t.rotatePanel.running : t.rotatePanel.go}
+                  </button>
+                </div>
+              </form>
             )}
             {panel === 'send' && wallet.exists && (
               <form className="panel" onSubmit={send}>
@@ -408,7 +492,7 @@ export function App() {
               viewing={viewing}
               onView={setViewing}
               waiting={waiting}
-              running={busy === 'send'}
+              running={busy === 'send' || busy === 'rotate'}
               onNext={() => release(false)}
               onRunAll={() => release(true)}
               onClose={() => setProcess(null)}

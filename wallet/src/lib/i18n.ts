@@ -24,6 +24,9 @@ interface Copy {
   send: string;
   receive: string;
   receivePanel: { title: string; body: string };
+  rotate: string;
+  rotatePanel: { title: string; body: string; password: string; go: string; running: string; wrong: string; verified: string };
+  rotateStages: { payload: string; settled: string };
   getXlm: string;
   activate: string;
   activating: string;
@@ -44,6 +47,10 @@ interface Copy {
     backupLead: string;
     backupDone: string;
     continue: string;
+    accountLabel: string;
+    backupAddress: string;
+    rotatedTitle: string;
+    rotatedLead: string;
   };
   unlock: { title: string; password: string; go: string; wrong: string; forget: string; forgetConfirm: string };
   sendForm: { asset: string; to: string; amount: string; go: string; attacker: string; attackerHint: string };
@@ -99,6 +106,20 @@ const en: Copy = {
     title: 'Your address',
     body: 'Send XLM or USDC here from any Stellar wallet. A contract address needs no trustline, so USDC arrives without setting anything up.',
   },
+  rotate: 'Rotate key',
+  rotatePanel: {
+    title: 'Replace the key',
+    body: 'Your browser generates a new ML-DSA key and the current one signs the change. The address stays the same; from then on only the new key can move funds. Enter your password to re-encrypt the new key.',
+    password: 'Password',
+    go: 'Generate a new key and rotate',
+    running: 'Rotating…',
+    wrong: 'Wrong password.',
+    verified: 'The account now holds the new key (read back from the chain).',
+  },
+  rotateStages: {
+    payload: 'This time the call to approve is rotate_key on your own account, carrying the new public key. The same nonce and expiry rules apply, so this signature can change the key once and nothing else.',
+    settled: 'Settled. The account checked the old key one last time and stored the new one. Signatures from the old key are now refused, exactly like an attacker\'s.',
+  },
   getXlm: 'Get 10,000 test XLM',
   activate: 'Activate account',
   activating: 'Activating…',
@@ -119,6 +140,10 @@ const en: Copy = {
     backupLead: 'These 32 bytes are the only key to your account. Anyone with them can move your funds; without them, nobody can recover it. On testnet this is practice.',
     backupDone: 'I have saved it',
     continue: 'Continue',
+    accountLabel: 'Account address (only if you rotated the key)',
+    backupAddress: 'Account address',
+    rotatedTitle: 'Write down your new recovery seed',
+    rotatedLead: 'Your account now answers to this new key. Keep the seed and the address together: after a rotation the address no longer follows from the key.',
   },
   unlock: {
     title: 'Unlock your wallet',
@@ -171,8 +196,8 @@ const en: Copy = {
     {
       title: 'Signed with ML-DSA',
       short: 'Signature',
-      body: 'Your browser signs the 32 bytes with the ML-DSA key, bound to the context "qustody/auth/v1". The result is 3,309 bytes, against 64 for a classic signature.',
-      why: 'The context means a signature this key makes for anything else cannot be passed off as a Qustody authorization.',
+      body: 'Your browser signs the 32 bytes, followed by this account\'s address, with the ML-DSA key under the context "qustody/auth/v2". The result is 3,309 bytes, against 64 for a classic signature.',
+      why: 'The address ties the signature to this account even if the same key controlled another one, and the context means a signature this key makes for anything else cannot be passed off as a Qustody authorization.',
     },
     {
       title: 'Verified on-chain',
@@ -235,6 +260,20 @@ const es: Copy = {
     title: 'Tu dirección',
     body: 'Envía aquí XLM o USDC desde cualquier wallet de Stellar. Una dirección de contrato no necesita trustline, así que el USDC llega sin configurar nada.',
   },
+  rotate: 'Rotar clave',
+  rotatePanel: {
+    title: 'Cambiar la clave',
+    body: 'Tu navegador genera una clave ML-DSA nueva y la actual firma el cambio. La dirección no cambia; desde entonces solo la clave nueva puede mover fondos. Escribe tu contraseña para volver a cifrar la clave nueva.',
+    password: 'Contraseña',
+    go: 'Generar clave nueva y rotar',
+    running: 'Rotando…',
+    wrong: 'Contraseña incorrecta.',
+    verified: 'La cuenta ya tiene la clave nueva (leída de vuelta de la cadena).',
+  },
+  rotateStages: {
+    payload: 'Esta vez la llamada a aprobar es rotate_key sobre tu propia cuenta, con la clave pública nueva. Rigen el mismo nonce y la misma caducidad, así que esta firma solo puede cambiar la clave una vez y nada más.',
+    settled: 'Liquidada. La cuenta comprobó la clave antigua por última vez y guardó la nueva. Las firmas de la clave antigua ahora se rechazan, igual que las de un atacante.',
+  },
   getXlm: 'Recibir 10.000 XLM de prueba',
   activate: 'Activar cuenta',
   activating: 'Activando…',
@@ -255,6 +294,10 @@ const es: Copy = {
     backupLead: 'Estos 32 bytes son la única llave de tu cuenta. Quien los tenga puede mover tus fondos; sin ellos, nadie puede recuperarla. En testnet es práctica.',
     backupDone: 'Ya la he guardado',
     continue: 'Continuar',
+    accountLabel: 'Dirección de la cuenta (solo si rotaste la clave)',
+    backupAddress: 'Dirección de la cuenta',
+    rotatedTitle: 'Apunta tu nueva semilla de recuperación',
+    rotatedLead: 'Tu cuenta ahora obedece a esta clave nueva. Guarda juntas la semilla y la dirección: tras una rotación, la dirección ya no se deduce de la clave.',
   },
   unlock: {
     title: 'Desbloquea tu wallet',
@@ -307,8 +350,8 @@ const es: Copy = {
     {
       title: 'Firmado con ML-DSA',
       short: 'Firma',
-      body: 'Tu navegador firma los 32 bytes con la clave ML-DSA, ligada al contexto "qustody/auth/v1". El resultado ocupa 3309 bytes, frente a 64 de una firma clásica.',
-      why: 'Gracias al contexto, una firma que esta clave haga para otra cosa no puede hacerse pasar por una autorización de Qustody.',
+      body: 'Tu navegador firma los 32 bytes, seguidos de la dirección de esta cuenta, con la clave ML-DSA y el contexto "qustody/auth/v2". El resultado ocupa 3309 bytes, frente a 64 de una firma clásica.',
+      why: 'La dirección ata la firma a esta cuenta aunque la misma clave controlara otra, y gracias al contexto una firma que esta clave haga para otra cosa no puede hacerse pasar por una autorización de Qustody.',
     },
     {
       title: 'Verificado en la cadena',

@@ -21,6 +21,7 @@ import {
   AUTH_VALIDITY_LEDGERS,
   FACTORY_ID,
   FRIENDBOT_URL,
+  ROTATE_CONTEXT,
   NETWORK_PASSPHRASE,
   RELAY_PATH,
   RPC_URL,
@@ -163,29 +164,31 @@ export interface TransferStages {
   onSettled(s: Settled): Promise<void>;
 }
 
-/**
- * Move XLM or USDC out of the custody account. With `attacker` set, the payload is signed by a fresh
- * random ML-DSA key instead of the account's: the network rejects it at verification and
- * nothing is submitted. Each callback may wait (step-by-step mode) before the flow goes on.
- */
-export async function transferToken(opts: {
-  token: TokenCode;
-  key: MlDsaKey;
-  account: string;
-  to: string;
-  stroops: bigint;
-  attacker: boolean;
-  stages: TransferStages;
-}): Promise<void> {
-  const { key, account, to, stroops, attacker, stages } = opts;
-  const sac = TOKENS[opts.token];
-  const args = [new Address(account).toScVal(), new Address(to).toScVal(), nativeToScVal(stroops, { type: 'i128' })];
+interface Call {
+  contract: string;
+  fn: string;
+  args: xdr.ScVal[];
+}
 
-  const recording = await simulate(invoke(sac, 'transfer', args));
+/**
+ * Run a call that the custody account must authorize: record which authorization the network
+ * asks for, sign that payload with ML-DSA, verify it with an enforcing simulation, then relay
+ * it. With `attacker` set, the payload is signed by a fresh random ML-DSA key instead of the
+ * account's: the network rejects it at verification and nothing is submitted. Each stage
+ * callback may wait (step-by-step mode) before the flow goes on.
+ */
+async function authorizeAndSubmit(
+  call: Call,
+  opts: { key: MlDsaKey; account: string; attacker: boolean; stages: TransferStages },
+): Promise<void> {
+  const { key, account, attacker, stages } = opts;
+  const op = (auth: xdr.SorobanAuthorizationEntry[] = []) => invoke(call.contract, call.fn, call.args, auth);
+
+  const recording = await simulate(op());
   if (rpc.Api.isSimulationError(recording)) throw explain(recording.error);
   const entries = recording.result?.auth ?? [];
   const ours = entries.find((e) => credentialAddress(e) === account);
-  if (!ours) throw new Error('the network did not ask this account to authorize the transfer');
+  if (!ours) throw new Error('the network did not ask this account to authorize the call');
 
   const currentLedger = await latestLedger();
   const expiryLedger = currentLedger + AUTH_VALIDITY_LEDGERS;
@@ -203,7 +206,9 @@ export async function transferToken(opts: {
         payload,
       });
       const started = performance.now();
-      const signature = ml_dsa65.sign(payload, signer, { context: AUTH_CONTEXT });
+      // The account verifies the payload followed by its own address (see __check_auth).
+      const message = concat(payload, addressXdr(account));
+      const signature = ml_dsa65.sign(message, signer, { context: AUTH_CONTEXT });
       await stages.onSignature({ signature, millis: performance.now() - started, attacker });
       return { signatureScVal: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('MlDsa65'), nativeToScVal(signature)]) };
     },
@@ -214,7 +219,7 @@ export async function transferToken(opts: {
 
   // Enforcing simulation runs the account's __check_auth with the real signature: the same
   // host code validators run, so this is where a wrong key is turned away.
-  const enforcing = await simulate(invoke(sac, 'transfer', args, auth));
+  const enforcing = await simulate(op(auth));
   if (rpc.Api.isSimulationError(enforcing)) {
     await stages.onVerify({ accepted: false, error: enforcing.error });
     return;
@@ -222,7 +227,52 @@ export async function transferToken(opts: {
   const instructions = Number(enforcing.transactionData.build().resources.instructions);
   await stages.onVerify({ accepted: true, instructions });
 
-  await stages.onSettled(await relay(invoke(sac, 'transfer', args), auth));
+  await stages.onSettled(await relay(op(), auth));
+}
+
+/** Move XLM or USDC out of the custody account. */
+export function transferToken(opts: {
+  token: TokenCode;
+  key: MlDsaKey;
+  account: string;
+  to: string;
+  stroops: bigint;
+  attacker: boolean;
+  stages: TransferStages;
+}): Promise<void> {
+  const args = [new Address(opts.account).toScVal(), new Address(opts.to).toScVal(), nativeToScVal(opts.stroops, { type: 'i128' })];
+  return authorizeAndSubmit({ contract: TOKENS[opts.token], fn: 'transfer', args }, opts);
+}
+
+/**
+ * Replace the account's key. The current key signs; from the next ledger on only the new one
+ * can authorize anything. The address does not change: it was derived from the first key.
+ */
+export function rotateKey(opts: { key: MlDsaKey; account: string; newKey: MlDsaKey; stages: TransferStages }): Promise<void> {
+  // Proof that the new key is held: it signs the account address under its own context.
+  const proof = ml_dsa65.sign(addressXdr(opts.account), opts.newKey.secretKey, { context: ROTATE_CONTEXT });
+  return authorizeAndSubmit(
+    { contract: opts.account, fn: 'rotate_key', args: [mlDsa65ScVal(opts.newKey.publicKey), mlDsa65ScVal(proof)] },
+    { ...opts, attacker: false },
+  );
+}
+
+/** The account address the way the contract serializes it: ScVal XDR. */
+function addressXdr(account: string): Uint8Array {
+  return new Address(account).toScVal().toXDR();
+}
+
+function concat(a: Uint8Array, b: Uint8Array): Uint8Array {
+  const out = new Uint8Array(a.length + b.length);
+  out.set(a);
+  out.set(b, a.length);
+  return out;
+}
+
+/** The public key the account currently holds. */
+export async function accountKey(account: string): Promise<Uint8Array> {
+  const key = await read<unknown[]>(invoke(account, 'key', []));
+  return Uint8Array.from(key[1] as Uint8Array);
 }
 
 /** A transfer the token contract refused for a reason the sender can fix. */

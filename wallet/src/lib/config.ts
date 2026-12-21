@@ -10,8 +10,8 @@ export const EXPLORER = 'https://stellar.expert/explorer/testnet';
  */
 export const RELAY_PATH = import.meta.env.VITE_RELAY_PATH ?? '/relay';
 
-/** qustody-factory on testnet, deploying account Wasm b7e9e550…a976. */
-export const FACTORY_ID = 'CBRHYWZG5ZVTT6DF6HLFLBZKYZN6W2JKBA4WSDT7X3LVMASJ47MKK673';
+/** qustody-factory on testnet, deploying account Wasm d0cdec38…e781. */
+export const FACTORY_ID = 'CCOEE62UULF5DHNI5T7A6IVW3PLMEZAM2BCIOGHWGAFGSQJMM3GZUX2J';
 export const XLM_SAC = Asset.native().contractId(NETWORK_PASSPHRASE);
 /** Circle's testnet USDC (issuer GBBD47IF…LFLA5) through its Stellar Asset Contract. */
 export const USDC_SAC = 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA';
@@ -20,8 +20,9 @@ export type TokenCode = 'XLM' | 'USDC';
 /** Both assets use 7 decimals on Stellar. */
 export const TOKENS: Record<TokenCode, string> = { XLM: XLM_SAC, USDC: USDC_SAC };
 
-/** Must match AUTH_CONTEXT in contracts/qustody-account/src/lib.rs. */
-export const AUTH_CONTEXT = new TextEncoder().encode('qustody/auth/v1');
+/** Must match AUTH_CONTEXT and ROTATE_CONTEXT in contracts/qustody-account/src/lib.rs. */
+export const AUTH_CONTEXT = new TextEncoder().encode('qustody/auth/v2');
+export const ROTATE_CONTEXT = new TextEncoder().encode('qustody/rotate/v1');
 
 /** About five minutes of 5-second ledgers. */
 export const AUTH_VALIDITY_LEDGERS = 60;

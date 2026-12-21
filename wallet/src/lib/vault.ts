@@ -11,6 +11,16 @@ interface StoredVault {
   salt: string;
   iv: string;
   ct: string;
+  /**
+   * Set once the key has been rotated: the address then no longer follows from the key. It is
+   * public, so it is stored in the clear.
+   */
+  account?: string;
+}
+
+export interface OpenedVault {
+  seed: Uint8Array;
+  account?: string;
 }
 
 export interface MlDsaKey {
@@ -33,23 +43,23 @@ export function hasVault(): boolean {
   return localStorage.getItem(STORAGE_KEY) !== null;
 }
 
-export async function saveVault(seed: Uint8Array, password: string): Promise<void> {
+export async function saveVault(seed: Uint8Array, password: string, account?: string): Promise<void> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const aes = await deriveAesKey(password, salt);
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aes, new Uint8Array(seed)));
-  const stored: StoredVault = { v: 1, salt: toHex(salt), iv: toHex(iv), ct: toHex(ct) };
+  const stored: StoredVault = { v: 1, salt: toHex(salt), iv: toHex(iv), ct: toHex(ct), ...(account ? { account } : {}) };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
 }
 
 /** Throws on a wrong password (AES-GCM authentication fails). */
-export async function openVault(password: string): Promise<Uint8Array> {
+export async function openVault(password: string): Promise<OpenedVault> {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (!raw) throw new Error('no wallet on this device');
   const stored = JSON.parse(raw) as StoredVault;
   const aes = await deriveAesKey(password, fromHex(stored.salt));
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromHex(stored.iv) }, aes, fromHex(stored.ct));
-  return new Uint8Array(plain);
+  return { seed: new Uint8Array(plain), account: stored.account };
 }
 
 export function forgetVault(): void {

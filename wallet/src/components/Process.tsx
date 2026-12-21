@@ -5,6 +5,7 @@ import { toHex } from '../lib/vault';
 import { Bytes, Meters, SizeBars, short } from './Visuals';
 
 export interface ProcessData {
+  kind: 'transfer' | 'rotate';
   publicKey: Uint8Array;
   account: string;
   deployTx?: string;
@@ -96,12 +97,18 @@ export function Process(props: Props) {
           {String(viewing + 1).padStart(2, '0')} · {stage.short.toUpperCase()}
         </p>
         <h3>{failed && viewing === 4 ? t.process.rejected : stage.title}</h3>
-        <p>{failed && viewing === 4 ? t.process.rejectedBody : stage.body}</p>
+        <p>{failed && viewing === 4 ? t.process.rejectedBody : bodyFor(t, data.kind, viewing)}</p>
         <StageVisual i={viewing} t={t} data={data} />
         <p className="why">{failed && viewing === 4 ? t.process.rejectedWhy : stage.why}</p>
       </div>
     </section>
   );
+}
+
+function bodyFor(t: Copy, kind: ProcessData['kind'], i: number): string {
+  if (kind === 'rotate' && i === 2) return t.rotateStages.payload;
+  if (kind === 'rotate' && i === 5) return t.rotateStages.settled;
+  return t.stages[i].body;
 }
 
 function StageVisual({ i, t, data }: { i: number; t: Copy; data: ProcessData }) {
@@ -191,7 +198,7 @@ function StageVisual({ i, t, data }: { i: number; t: Copy; data: ProcessData }) 
             items={[
               { label: m.size, value: `${fmt(s.signature.length)} B` },
               { label: m.vsClassic, value: `×${(s.signature.length / SIZES.ed25519Signature).toFixed(1)}` },
-              { label: m.context, value: 'qustody/auth/v1' },
+              { label: m.context, value: 'qustody/auth/v2' },
               { label: m.signedIn, value: `${s.millis.toFixed(0)} ms` },
               { label: m.next, value: t.stages[4].short },
             ]}
