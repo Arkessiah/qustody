@@ -8,6 +8,8 @@ Every Stellar `G…` address is an Ed25519 public key, so the key behind every c
 
 **Status: working on Stellar testnet (Stellar Hacks: Full Orbit, December 2026). Not audited; not for mainnet funds.** This README says exactly what is finished and what is not.
 
+**Live on testnet: https://qustody-site.vercel.app** (wallet at [`/app`](https://qustody-site.vercel.app/app)).
+
 ## How to run
 
 ```sh
