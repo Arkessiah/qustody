@@ -9,12 +9,19 @@
 //! There is deliberately no admin, owner or recovery address: any classical (Ed25519)
 //! key with power over the account would be the weak point a quantum attacker uses
 //! instead of the ML-DSA key. The deployer has no rights after the constructor runs.
+//!
+//! Session keys let the owner hand out bounded spending power, for an AI agent or a hot
+//! device, while the main key stays cold. A session is another ML-DSA key with a scope the
+//! account enforces itself: one token, optional recipient list, a cap per payment, a budget
+//! per time window and an expiry ledger. A session can only move that token out of this
+//! account; it can never call the account itself (rotate, upgrade, manage sessions) or create
+//! contracts. Everything else is refused by default.
 use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
     contract, contracterror, contractevent, contractimpl, contracttype,
     crypto::Hash,
     xdr::ToXdr,
-    Bytes, BytesN, ContractExecutable, Env, Vec,
+    Address, Bytes, BytesN, ContractExecutable, Env, Symbol, TryFromVal, Vec,
 };
 
 /// FIPS 204 context string. It binds every signature to "authorize a Qustody action",
@@ -23,6 +30,13 @@ pub const AUTH_CONTEXT: &[u8] = b"qustody/auth/v2";
 
 /// Context for the proof that whoever rotates the key holds the new one.
 pub const ROTATE_CONTEXT: &[u8] = b"qustody/rotate/v1";
+
+/// Context for session signatures, which also cover the session id: a main-key signature
+/// cannot pass as a session one, nor a session signature as another session's.
+pub const SESSION_CONTEXT: &[u8] = b"qustody/session/v1";
+
+/// Bounds the work __check_auth does per payment.
+pub const MAX_RECIPIENTS: u32 = 16;
 
 /// Ledger close time is 5 s (network setting checked on 2026-12-20).
 const DAY_IN_LEDGERS: u32 = 17_280;
@@ -40,7 +54,7 @@ pub enum PqKey {
     MlDsa87(BytesN<2592>),
 }
 
-/// A signature over the Soroban signature payload, at the same level as the key.
+/// A bare ML-DSA signature, at the same level as the key that made it.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PqSignature {
@@ -48,9 +62,59 @@ pub enum PqSignature {
     MlDsa87(BytesN<4627>),
 }
 
+/// What `__check_auth` accepts. The first two variants are the main key's signature and
+/// encode exactly like `PqSignature`, so main-key clients are unchanged from v2.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum AccountSignature {
+    MlDsa65(BytesN<3309>),
+    MlDsa87(BytesN<4627>),
+    Session(SessionSignature),
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SessionSignature {
+    pub id: u32,
+    pub sig: PqSignature,
+}
+
+/// What a session may do. `recipients` empty means any recipient.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SessionScope {
+    pub token: Address,
+    pub recipients: Vec<Address>,
+    pub max_per_payment: i128,
+    /// Spendable per window, in the token's smallest unit.
+    pub budget: i128,
+    /// Window length in ledgers; the budget refills when a window ends.
+    pub window: u32,
+    /// Last ledger at which the session can sign.
+    pub expires: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Session {
+    pub key: PqKey,
+    pub scope: SessionScope,
+}
+
+/// Kept apart from `Session` so a payment rewrites a few bytes, not the 2 KB key.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Spending {
+    pub window_start: u32,
+    pub spent: i128,
+}
+
 #[contracttype]
 enum DataKey {
     Key,
+    NextSession,
+    Session(u32),
+    Spent(u32),
 }
 
 #[contracterror]
@@ -63,6 +127,17 @@ pub enum Error {
     NoKey = 2,
     /// The proof of possession for a new key is at a different level than the key.
     ProofLevelMismatch = 3,
+    /// No session with that id (never created, or revoked).
+    NoSession = 4,
+    /// The session's expiry ledger has passed.
+    SessionExpired = 5,
+    /// The signed calls include something the session's scope does not allow.
+    OutOfScope = 6,
+    /// The payment would exceed the session's budget for the current window.
+    OverBudget = 7,
+    /// The scope is malformed: the token is this account, non-positive amounts, cap over
+    /// budget, zero window, past expiry or too many recipients.
+    InvalidScope = 8,
 }
 
 #[contractevent]
@@ -76,6 +151,23 @@ pub struct KeyRotated {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Upgraded {
     pub wasm_hash: BytesN<32>,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SessionAdded {
+    #[topic]
+    pub id: u32,
+    pub token: Address,
+    pub budget: i128,
+    pub expires: u32,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SessionRevoked {
+    #[topic]
+    pub id: u32,
 }
 
 #[contract]
@@ -104,6 +196,56 @@ impl QustodyAccount {
         Ok(())
     }
 
+    /// Grant a session key a bounded scope; returns its id. Only the main key can do this:
+    /// a session signature never authorizes a call to the account itself.
+    pub fn add_session(env: Env, key: PqKey, scope: SessionScope) -> Result<u32, Error> {
+        let this = env.current_contract_address();
+        this.require_auth();
+        let now = env.ledger().sequence();
+        // A session whose "token" were this account could aim its calls at the account
+        // itself; refuse it here, and __check_auth refuses such calls again regardless.
+        let valid = scope.token != this
+            && scope.max_per_payment > 0
+            && scope.budget >= scope.max_per_payment
+            && scope.window > 0
+            && scope.expires > now
+            && scope.recipients.len() <= MAX_RECIPIENTS;
+        if !valid {
+            return Err(Error::InvalidScope);
+        }
+        let id: u32 = env.storage().instance().get(&DataKey::NextSession).unwrap_or(0);
+        env.storage().instance().set(&DataKey::NextSession, &(id + 1));
+        let session = Session { key, scope: scope.clone() };
+        let spending = Spending { window_start: now, spent: 0 };
+        env.storage().persistent().set(&DataKey::Session(id), &session);
+        env.storage().persistent().set(&DataKey::Spent(id), &spending);
+        // Live a day past expiry, within the network's maximum.
+        let live = (scope.expires - now).saturating_add(DAY_IN_LEDGERS).min(env.storage().max_ttl());
+        env.storage().persistent().extend_ttl(&DataKey::Session(id), live, live);
+        env.storage().persistent().extend_ttl(&DataKey::Spent(id), live, live);
+        SessionAdded { id, token: scope.token, budget: scope.budget, expires: scope.expires }.publish(&env);
+        Ok(id)
+    }
+
+    /// Remove a session at once. Only the main key can do this.
+    pub fn revoke_session(env: Env, id: u32) -> Result<(), Error> {
+        env.current_contract_address().require_auth();
+        if !env.storage().persistent().has(&DataKey::Session(id)) {
+            return Err(Error::NoSession);
+        }
+        env.storage().persistent().remove(&DataKey::Session(id));
+        env.storage().persistent().remove(&DataKey::Spent(id));
+        SessionRevoked { id }.publish(&env);
+        Ok(())
+    }
+
+    /// A session's key and scope, and what it has spent in the current window.
+    pub fn session(env: Env, id: u32) -> Option<(Session, Spending)> {
+        let session: Session = env.storage().persistent().get(&DataKey::Session(id))?;
+        let spending: Spending = env.storage().persistent().get(&DataKey::Spent(id))?;
+        Some((session, spending))
+    }
+
     /// Replace the account's code. Only the current ML-DSA key can authorize this,
     /// which is what keeps the "no classical key has power" property after upgrades.
     ///
@@ -118,28 +260,92 @@ impl QustodyAccount {
 
 #[contractimpl]
 impl CustomAccountInterface for QustodyAccount {
-    type Signature = PqSignature;
+    type Signature = AccountSignature;
     type Error = Error;
 
-    /// Verify the ML-DSA signature over the payload followed by this account's address.
-    /// The payload commits to the network, a nonce, an expiry ledger and the full invocation
-    /// tree, so the signature authorizes exactly those calls once. Appending the address
-    /// matters because the classic credential's payload does not include it: without it, a
-    /// signature for one account would also satisfy any other account holding the same key.
-    /// An invalid signature makes the host function trap, which fails the authorization.
+    /// The main key signs the payload followed by this account's address. The payload
+    /// commits to the network, a nonce, an expiry ledger and the full invocation tree, so a
+    /// signature authorizes exactly those calls once. Appending the address matters because
+    /// the classic credential's payload does not include it: without it, a signature for one
+    /// account would also satisfy any other account holding the same key.
+    ///
+    /// A session key signs the same plus its id, under its own context, and the calls it
+    /// authorizes must fit its scope. An invalid signature makes the host function trap,
+    /// which fails the authorization.
     fn __check_auth(
         env: Env,
         signature_payload: Hash<32>,
-        signature: PqSignature,
-        _auth_contexts: Vec<Context>,
+        signature: AccountSignature,
+        auth_contexts: Vec<Context>,
     ) -> Result<(), Error> {
-        let key = read_key(&env)?;
         let mut msg = Bytes::from(signature_payload.to_bytes());
         msg.append(&env.current_contract_address().to_xdr(&env));
-        verify(&env, &key, &msg, signature, AUTH_CONTEXT)?;
+        match signature {
+            AccountSignature::MlDsa65(sig) => verify(&env, &read_key(&env)?, &msg, PqSignature::MlDsa65(sig), AUTH_CONTEXT)?,
+            AccountSignature::MlDsa87(sig) => verify(&env, &read_key(&env)?, &msg, PqSignature::MlDsa87(sig), AUTH_CONTEXT)?,
+            AccountSignature::Session(SessionSignature { id, sig }) => {
+                let session: Session = env.storage().persistent().get(&DataKey::Session(id)).ok_or(Error::NoSession)?;
+                let now = env.ledger().sequence();
+                if now > session.scope.expires {
+                    return Err(Error::SessionExpired);
+                }
+                msg.append(&Bytes::from_array(&env, &id.to_be_bytes()));
+                verify(&env, &session.key, &msg, sig, SESSION_CONTEXT)?;
+                let total = spend_in_scope(&env, &session.scope, &auth_contexts)?;
+                charge(&env, id, &session.scope, total, now)?;
+            }
+        }
         env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
         Ok(())
     }
+}
+
+/// Sum of what the signed calls move, if every one of them is a `transfer` of the session's
+/// token out of this account to an allowed recipient, within the per-payment cap. Anything
+/// else, including an empty list, is out of scope.
+fn spend_in_scope(env: &Env, scope: &SessionScope, contexts: &Vec<Context>) -> Result<i128, Error> {
+    let this = env.current_contract_address();
+    let transfer = Symbol::new(env, "transfer");
+    if contexts.is_empty() {
+        return Err(Error::OutOfScope);
+    }
+    let mut total: i128 = 0;
+    for context in contexts.iter() {
+        let Context::Contract(call) = context else {
+            return Err(Error::OutOfScope);
+        };
+        if call.contract == this || call.contract != scope.token || call.fn_name != transfer || call.args.len() != 3 {
+            return Err(Error::OutOfScope);
+        }
+        let from = Address::try_from_val(env, &call.args.get_unchecked(0)).map_err(|_| Error::OutOfScope)?;
+        let to = Address::try_from_val(env, &call.args.get_unchecked(1)).map_err(|_| Error::OutOfScope)?;
+        let amount = i128::try_from_val(env, &call.args.get_unchecked(2)).map_err(|_| Error::OutOfScope)?;
+        if from != this || amount <= 0 || amount > scope.max_per_payment {
+            return Err(Error::OutOfScope);
+        }
+        if !scope.recipients.is_empty() && !scope.recipients.contains(&to) {
+            return Err(Error::OutOfScope);
+        }
+        total = total.checked_add(amount).ok_or(Error::OutOfScope)?;
+    }
+    Ok(total)
+}
+
+/// Record `amount` against the session's budget, starting a new window when the last one
+/// has ended. If the transaction fails later, the host rolls this write back.
+fn charge(env: &Env, id: u32, scope: &SessionScope, amount: i128, now: u32) -> Result<(), Error> {
+    let key = DataKey::Spent(id);
+    let mut spending: Spending = env.storage().persistent().get(&key).ok_or(Error::NoSession)?;
+    if now >= spending.window_start.saturating_add(scope.window) {
+        spending = Spending { window_start: now, spent: 0 };
+    }
+    let spent = spending.spent.checked_add(amount).ok_or(Error::OverBudget)?;
+    if spent > scope.budget {
+        return Err(Error::OverBudget);
+    }
+    spending.spent = spent;
+    env.storage().persistent().set(&key, &spending);
+    Ok(())
 }
 
 /// Verify `sig` over `msg` with `key` under the FIPS 204 context `ctx`. Traps on a bad

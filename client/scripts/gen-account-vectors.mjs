@@ -22,6 +22,7 @@ const out = (name, bytes) => writeFileSync(join(outDir, name), bytes);
 const enc = new TextEncoder();
 const AUTH = enc.encode('qustody/auth/v2');
 const ROTATE = enc.encode('qustody/rotate/v1');
+const SESSION = enc.encode('qustody/session/v1');
 
 // Two fixed contract addresses: the account under test lives at A; B holds the same key to
 // show that a signature for A is worthless at B.
@@ -33,6 +34,12 @@ writeFileSync(join(outDir, 'addresses.txt'), `${ADDR.a}\n${ADDR.b}\n`);
 const payload = createHash('sha256').update('qustody:test-payload:v1').digest();
 out('payload.bin', payload);
 const authMsg = (strkey) => Buffer.concat([payload, addrXdr(strkey)]);
+// Session signatures also cover the session id, as 4 big-endian bytes.
+const sessionMsg = (strkey, id) => {
+  const idBytes = Buffer.alloc(4);
+  idBytes.writeUInt32BE(id);
+  return Buffer.concat([payload, addrXdr(strkey), idBytes]);
+};
 
 const seeds = {
   a: Uint8Array.from({ length: 32 }, (_, i) => i + 1),
@@ -51,6 +58,9 @@ for (const [level, alg] of Object.entries({ mldsa65: ml_dsa65, mldsa87: ml_dsa87
     out(`${level}.${who}.wrongctx.sig.bin`, sign(alg, secretKey, authMsg(ADDR.a), enc.encode('qustody')));
     // Proof that key `who` is held, for rotating the account at A to it.
     out(`${level}.${who}.rotate-proof.bin`, sign(alg, secretKey, addrXdr(ADDR.a), ROTATE));
+    // Key `who` acting as session 0 or 1 of the account at A, and as session 0 at B.
+    for (const id of [0, 1]) out(`${level}.${who}.session${id}.sig.bin`, sign(alg, secretKey, sessionMsg(ADDR.a, id), SESSION));
+    out(`${level}.${who}.session0.at-b.sig.bin`, sign(alg, secretKey, sessionMsg(ADDR.b, 0), SESSION));
   }
   console.log(`${level}: vectors for keys a and b`);
 }
