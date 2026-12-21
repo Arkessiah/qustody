@@ -12,9 +12,6 @@
 //   --relay channels  OpenZeppelin Channels (managed relayer): QUSTODY_CHANNELS_KEY_FILE,
 //                     default ~/.config/qustody/channels-testnet.key. It receives the host
 //                     function and the already-signed auth entries and uses them unchanged.
-import { readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   Account,
@@ -28,7 +25,7 @@ import {
   nativeToScVal,
   rpc,
 } from '@stellar/stellar-sdk';
-import { loadKey, signAccountAuth } from './lib/qustody.mjs';
+import { loadKey, signAccountAuth, submitViaChannels } from './lib/qustody.mjs';
 
 const RPC_URL = process.env.QUSTODY_RPC_URL ?? 'https://soroban-testnet.stellar.org';
 const NETWORK = Networks.TESTNET;
@@ -83,7 +80,7 @@ const auth = await signAccountAuth(recording.result.auth, {
 });
 
 if (args.relay === 'channels') {
-  const result = await submitViaChannels(callWith(auth), auth);
+  const result = await submitViaChannels(callWith(auth), auth, CHANNELS_URL);
   const final = await server.pollTransaction(result.hash, { attempts: 30 });
   report(result.hash, final, null);
   process.exit(0);
@@ -120,24 +117,6 @@ function report(hash, final, instructions) {
   console.log(JSON.stringify(out, null, 2));
 }
 
-async function submitViaChannels(op, signedAuth) {
-  const apiKey = readFileSync(
-    process.env.QUSTODY_CHANNELS_KEY_FILE ?? join(homedir(), '.config', 'qustody', 'channels-testnet.key'),
-    'utf8',
-  ).trim();
-  const func = op.body.invokeHostFunctionOp.hostFunction.toXdr('base64');
-  const res = await fetch(CHANNELS_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ params: { func, auth: signedAuth.map((a) => a.toXdr('base64')) } }),
-    signal: AbortSignal.timeout(60_000),
-  });
-  const body = await res.json().catch(() => null);
-  if (!res.ok || !body?.success) {
-    throw new Error(`Channels rejected the transaction (HTTP ${res.status}): ${JSON.stringify(body)}`);
-  }
-  return body.data;
-}
 
 async function buildTx(ops) {
   const source = secret ? await server.getAccount(feePayer.publicKey()) : new Account(feePayer.publicKey(), '0');

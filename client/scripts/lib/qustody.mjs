@@ -90,3 +90,25 @@ function addressCredentials(credentials) {
       return null;
   }
 }
+
+/**
+ * Submit an invokeHostFunction operation through OpenZeppelin Channels, which pays the fee
+ * from its own pool. Channels uses `auth` exactly as given (it only falls back to the
+ * simulation's auth when none is passed), so entries signed with ML-DSA stay valid.
+ */
+export async function submitViaChannels(op, auth, url) {
+  const keyFile = process.env.QUSTODY_CHANNELS_KEY_FILE ?? join(homedir(), '.config', 'qustody', 'channels-testnet.key');
+  const apiKey = readFileSync(keyFile, 'utf8').trim();
+  const func = op.body.invokeHostFunctionOp.hostFunction.toXdr('base64');
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({ params: { func, auth: auth.map((a) => a.toXdr('base64')) } }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body?.success) {
+    throw new Error(`Channels rejected the transaction (HTTP ${res.status}): ${JSON.stringify(body)}`);
+  }
+  return body.data;
+}
