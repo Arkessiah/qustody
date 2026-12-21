@@ -106,18 +106,16 @@ async function payApi({ url, max_usdc }) {
   const cap = [toUnits(max_usdc), toUnits(status.maxPerPayment), toUnits(status.remaining)].reduce((a, b) => (a < b ? a : b));
 
   let paid = null;
-  const client = new x402Client({
-    spendControls: false, // replaced by the selector below and, on-chain, by the session scope
-    paymentRequirementsSelector: (_version, options) => {
-      const ok = options.find((o) => o.network === NETWORK_ID && o.asset === USDC && BigInt(o.amount) <= cap);
-      if (!ok) {
-        const asked = options.map((o) => `${fromUnits(o.amount)} of ${o.asset === USDC ? 'USDC' : o.asset} on ${o.network}`).join(', ');
-        throw new Error(`refused: the resource asks ${asked}; this request may pay at most ${fromUnits(cap)} USDC`);
-      }
-      paid = fromUnits(ok.amount);
-      return ok;
-    },
-  });
+  // The selector is the local guard; on-chain, the session scope is the real one.
+  const client = new x402Client((_version, options) => {
+    const ok = options.find((o) => o.network === NETWORK_ID && o.asset === USDC && BigInt(o.amount) <= cap);
+    if (!ok) {
+      const asked = options.map((o) => `${fromUnits(o.amount)} of ${o.asset === USDC ? 'USDC' : o.asset} on ${o.network}`).join(', ');
+      throw new Error(`refused: the resource asks ${asked}; this request may pay at most ${fromUnits(cap)} USDC`);
+    }
+    paid = fromUnits(ok.amount);
+    return ok;
+  }).setSpendControls(false);
   client.register(NETWORK_ID, new ExactStellarScheme(qustodySigner({ account, seed, sessionId })));
   const res = await wrapFetchWithPayment(fetch, client)(url);
   const text = await res.text();
