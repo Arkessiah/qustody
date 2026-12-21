@@ -1217,3 +1217,10 @@ h1 {
   font: inherit;
   color: var(--intaglio-ink);
 }
+
+.tip-host {
+  display: inline-flex;
+}
+.tip-host > button:disabled {
+  pointer-events: none;
+}

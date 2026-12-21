@@ -208,9 +208,12 @@ export function Agents({ t, account, ledger, busy, onCreate, onRevoke }: Props) 
           {a.approve}
         </label>
         <div className="actions">
-          <button type="button" className="btn primary" disabled={!approved || busy} onClick={sign} {...tip(t.tips.approve)}>
-            {a.sign}
-          </button>
+          {/* Disabled buttons get no pointer events, so the wrapper carries the hover help. */}
+          <span className="tip-host" data-tip={t.tips.approve}>
+            <button type="button" className="btn primary" disabled={!approved || busy} onClick={sign} {...tip(t.tips.approve)}>
+              {a.sign}
+            </button>
+          </span>
           <button type="button" className="btn quiet" disabled={busy} onClick={() => setMode({ kind: 'form' })}>
             {a.back}
           </button>
