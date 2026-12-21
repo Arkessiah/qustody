@@ -28,6 +28,7 @@ import {
   TOKENS,
   type TokenCode,
 } from './config';
+import { authMessage, rotationMessage } from './messages';
 import type { MlDsaKey } from './vault';
 
 const server = new rpc.Server(RPC_URL);
@@ -207,7 +208,7 @@ async function authorizeAndSubmit(
       });
       const started = performance.now();
       // The account verifies the payload followed by its own address (see __check_auth).
-      const message = concat(payload, addressXdr(account));
+      const message = authMessage(payload, account);
       const signature = ml_dsa65.sign(message, signer, { context: AUTH_CONTEXT });
       await stages.onSignature({ signature, millis: performance.now() - started, attacker });
       return { signatureScVal: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('MlDsa65'), nativeToScVal(signature)]) };
@@ -250,24 +251,13 @@ export function transferToken(opts: {
  */
 export function rotateKey(opts: { key: MlDsaKey; account: string; newKey: MlDsaKey; stages: TransferStages }): Promise<void> {
   // Proof that the new key is held: it signs the account address under its own context.
-  const proof = ml_dsa65.sign(addressXdr(opts.account), opts.newKey.secretKey, { context: ROTATE_CONTEXT });
+  const proof = ml_dsa65.sign(rotationMessage(opts.account), opts.newKey.secretKey, { context: ROTATE_CONTEXT });
   return authorizeAndSubmit(
     { contract: opts.account, fn: 'rotate_key', args: [mlDsa65ScVal(opts.newKey.publicKey), mlDsa65ScVal(proof)] },
     { ...opts, attacker: false },
   );
 }
 
-/** The account address the way the contract serializes it: ScVal XDR. */
-function addressXdr(account: string): Uint8Array {
-  return new Address(account).toScVal().toXDR();
-}
-
-function concat(a: Uint8Array, b: Uint8Array): Uint8Array {
-  const out = new Uint8Array(a.length + b.length);
-  out.set(a);
-  out.set(b, a.length);
-  return out;
-}
 
 /** The public key the account currently holds. */
 export async function accountKey(account: string): Promise<Uint8Array> {

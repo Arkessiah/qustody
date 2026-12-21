@@ -16,6 +16,7 @@ import {
   TransferRefused,
 } from './lib/chain';
 import type { TokenCode } from './lib/config';
+import { formatAmount, toStroops } from './lib/amount';
 import { COPY, type Lang } from './lib/i18n';
 import { forgetVault, hasVault, keyFromSeed, newSeed, openVault, saveVault, toHex, type MlDsaKey } from './lib/vault';
 
@@ -29,7 +30,6 @@ interface Wallet {
   deployTx?: string;
 }
 
-const STROOPS = 10_000_000n;
 /** Not a key: a fixed byte pattern for the rosette shown before the user has one. */
 const SAMPLE_PATTERN = Uint8Array.from({ length: 72 }, (_, i) => (i * 97 + 41) % 256);
 const MICROPRINT = 'QUSTODY · ML-DSA-65 · FIPS 204 · CAP-87 · '.repeat(12);
@@ -38,19 +38,6 @@ function initialLang(): Lang {
   const saved = localStorage.getItem('qustody.lang');
   if (saved === 'en' || saved === 'es') return saved;
   return navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en';
-}
-
-function toStroops(xlm: string): bigint {
-  const m = xlm.trim().match(/^(\d+)(?:[.,](\d{1,7}))?$/);
-  if (!m) throw new Error('amount');
-  return BigInt(m[1]) * STROOPS + BigInt((m[2] ?? '').padEnd(7, '0'));
-}
-
-/** Two decimals for display; both assets have 7. */
-function formatAmount(stroops: bigint): string {
-  const whole = stroops / STROOPS;
-  const frac = (stroops % STROOPS).toString().padStart(7, '0').slice(0, 2);
-  return `${whole.toLocaleString('en-US')}.${frac}`;
 }
 
 export function App() {
