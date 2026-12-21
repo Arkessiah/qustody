@@ -2,13 +2,14 @@
 // client and our ML-DSA signer, then asks a facilitator to verify and settle it.
 //
 //   node src/x402-probe.mjs --pay-to G... [--facilitator x402org|oz] [--amount 1000000]
+//        [--account C...] [--session-id 0]   (sign with the session key instead of the main key)
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { HTTPFacilitatorClient } from '@x402/core/server';
 import { ExactStellarScheme } from '@x402/stellar/exact/client';
-import { loadSeed, qustodySigner } from './signer.mjs';
+import { loadSeed, qustodySigner, seedPath } from './signer.mjs';
 
 const { values: args } = parseArgs({
   options: {
@@ -16,6 +17,7 @@ const { values: args } = parseArgs({
     'pay-to': { type: 'string' },
     amount: { type: 'string', default: '1000000' },
     facilitator: { type: 'string', default: 'x402org' },
+    'session-id': { type: 'string' },
   },
 });
 if (!args['pay-to']) throw new Error('missing --pay-to');
@@ -42,7 +44,8 @@ const requirements = {
   extra: { areFeesSponsored: true },
 };
 
-const scheme = new ExactStellarScheme(qustodySigner({ account: args.account, seed: loadSeed() }));
+const session = args['session-id'] === undefined ? {} : { sessionId: Number(args['session-id']), seed: loadSeed(seedPath('agent-session.seed')) };
+const scheme = new ExactStellarScheme(qustodySigner({ account: args.account, seed: loadSeed(), ...session }));
 const created = await scheme.createPaymentPayload(2, requirements);
 const paymentPayload = { x402Version: 2, accepted: requirements, payload: created.payload };
 console.log('payload built, tx XDR bytes:', Buffer.from(created.payload.transaction, 'base64').length);
