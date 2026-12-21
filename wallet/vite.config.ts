@@ -28,8 +28,9 @@ const relay = () => ({
   },
 });
 
-// Only serving (dev and preview) needs the key; a production build never reads it.
-export default defineConfig(({ command }) => ({
+// Only serving (dev and preview) needs the key; a production build never reads it, and
+// neither does vitest, which loads this config as 'serve' in mode 'test'.
+export default defineConfig(({ command, mode }) => ({
   plugins: [react()],
-  ...(command === 'serve' ? { server: { port: 5180, proxy: relay() }, preview: { port: 5181, proxy: relay() } } : {}),
+  ...(command === 'serve' && mode !== 'test' ? { server: { port: 5180, proxy: relay() }, preview: { port: 5181, proxy: relay() } } : {}),
 }));
