@@ -6,6 +6,8 @@ Post-quantum custody accounts for tokenized assets on Stellar.
 
 Every Stellar `G…` address is an Ed25519 public key, so the key behind every classic account is already public. A quantum computer able to run Shor's algorithm could derive the private key from it and move the funds. Qustody is a Soroban smart account whose only authority is an **ML-DSA** key (FIPS 204, lattice-based), verified on-chain with the native host functions added in Protocol 30 (CAP-87). A web wallet creates these accounts, sends XLM and USDC from them, rotates their key, and shows every step of each signature.
 
+The ML-DSA verification itself is Stellar's: it is the first stage of Stellar's public [Quantum Preparedness Plan](https://stellar.org/quantum-readiness), live on mainnet since Protocol 30. Qustody builds on it. What it adds is the account and wallet around that key and, above all, the keys for AI agents below.
+
 The account can also hand an **AI agent its own post-quantum key with limits the account enforces itself**: one asset, a cap per payment, a budget per period, optional recipients and an expiry. The agent pays APIs over **x402** through an **MCP server**, never sees the main key, and cannot change its own limits. The owner revokes it from the wallet in one signature.
 
 **Status: working on Stellar testnet (Stellar Hacks: Full Orbit, December 2026). Not audited; not for mainnet funds.** This README says exactly what is finished and what is not.
@@ -176,6 +178,7 @@ Yes. `contracts/mldsa-probe` forwards to `ml_dsa_44_verify`, `ml_dsa_65_verify` 
 
 - FIPS 204, ML-DSA (NIST).
 - CAP-87, ML-DSA verification host functions (Stellar Protocol 30).
+- Stellar's Quantum Preparedness Plan: https://stellar.org/quantum-readiness
 - RFC 9964, ML-DSA for JOSE and COSE (planned key export).
 
 ## License
