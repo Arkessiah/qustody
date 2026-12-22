@@ -1,0 +1,4 @@
+# axios comes in through @stellar/stellar-sdk. Versions below 1.21.0 have a high-severity
+# advisory (prototype-polluted unsubscribe in fetch signal cleanup).
+overrides:
+  axios: ^1.21.1
