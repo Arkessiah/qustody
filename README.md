@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/Arkessiah/qustody/actions/workflows/ci.yml/badge.svg)](https://github.com/Arkessiah/qustody/actions/workflows/ci.yml)
 
-**Post-quantum custody accounts on Stellar, with limited keys for AI agents.**
+**POST-QUANTUM CUSTODY ACCOUNTS ON STELLAR, WITH LIMITED KEYS FOR AI AGENTS.**
 
 Made by **[Arkessiah](https://github.com/Arkessiah)** for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit) (December 2026).
 
@@ -14,7 +14,7 @@ Made by **[Arkessiah](https://github.com/Arkessiah)** for [Stellar Hacks: Full O
 |---|---|
 | Website (English and Spanish) | https://qustody-site.vercel.app |
 | Wallet, on testnet | https://qustody-site.vercel.app/app |
-| Demo video | *link added on submission day* |
+| Demo video (2:57) | https://vimeo.com/1257469172 |
 | Code | this repository (contracts, wallet, agent, scripts) and [qustody-site](https://github.com/Arkessiah/qustody-site) (website, hosted wallet, relay, paid API, self-healing) |
 | Paid APIs for agents (x402) | [`/api/paid/pq-brief`](https://qustody-site.vercel.app/api/paid/pq-brief) (0.05 USDC) and [`/api/paid/pq-report`](https://qustody-site.vercel.app/api/paid/pq-report) (1 USDC) |
 | Live testnet status | [`/api/heal`](https://qustody-site.vercel.app/api/heal) |
