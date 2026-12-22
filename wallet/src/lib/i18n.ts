@@ -79,6 +79,7 @@ interface Copy {
   tips: {
     copy: string;
     send: string;
+    sendLocked: string;
     activate: string;
     receive: string;
     agents: string;
@@ -266,6 +267,7 @@ const en: Copy = {
   tips: {
     copy: 'Copies the full C… address of this account to the clipboard.',
     send: 'Opens the transfer form. You sign with your ML-DSA key and watch every stage on chain.',
+    sendLocked: 'Activate the account first: until then it cannot sign transfers.',
     activate: 'Deploys your smart account through the factory. Its address was fixed by your key before it existed.',
     receive: 'Shows the address to share. Anyone can pay XLM or USDC into it.',
     agents: 'Give an AI agent its own key with limits the account enforces: per payment, per period, recipients, expiry.',
@@ -536,6 +538,7 @@ const es: Copy = {
   tips: {
     copy: 'Copia al portapapeles la dirección C… completa de esta cuenta.',
     send: 'Abre el formulario de envío. Firmas con tu clave ML-DSA y ves cada etapa en la cadena.',
+    sendLocked: 'Primero activa la cuenta: hasta entonces no puede firmar envíos.',
     activate: 'Despliega tu smart account con la factoría. Su dirección la fijó tu clave antes de existir.',
     receive: 'Muestra la dirección para compartir. Cualquiera puede ingresar XLM o USDC.',
     agents: 'Da a un agente de IA su propia clave con límites que aplica la cuenta: por pago, por periodo, destinatarios y caducidad.',

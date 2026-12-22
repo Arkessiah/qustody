@@ -8,7 +8,6 @@ import { Rosette, type RosetteActivity } from './components/Rosette';
 import { Tips } from './components/Tips';
 import { tip } from './components/tip';
 import { Tour, type TourStep } from './components/Tour';
-import { short } from './components/Visuals';
 import {
   accountAddress,
   accountExists,
@@ -68,6 +67,7 @@ export function App() {
   const [to, setTo] = useState('');
   const [amount, setAmount] = useState('5');
   const [attacker, setAttacker] = useState(false);
+  const [copiedNow, setCopiedNow] = useState(false);
 
   const [process, setProcess] = useState<ProcessData | null>(null);
   const [reached, setReached] = useState(0);
@@ -102,6 +102,14 @@ export function App() {
       clearInterval(id);
     };
   }, []);
+
+  function copyAddress() {
+    if (!wallet) return;
+    navigator.clipboard.writeText(wallet.account).then(() => {
+      setCopiedNow(true);
+      setTimeout(() => setCopiedNow(false), 2000);
+    });
+  }
 
   const flash = (msg: string) => {
     setToast(msg);
@@ -474,37 +482,37 @@ export function App() {
             <div className="balance" data-tour="balance">
               <strong>{wallet.balances === null ? '—' : `${formatAmount(wallet.balances.XLM)} XLM`}</strong>
               <span className="balance-second">{wallet.balances === null ? '' : `${formatAmount(wallet.balances.USDC)} USDC`}</span>
-              <span className="address">
-                <code title={wallet.account}>{short(wallet.account)}</code>
-                <button
-                  type="button"
-                  className="btn small"
-                  onClick={() => navigator.clipboard.writeText(wallet.account).then(() => flash(t.copied))}
-                  {...tip(t.tips.copy)}
-                >
-                  {t.copy}
+              <div className="address-card">
+                <span className="address-label">{t.account}</span>
+                <code className="address-full">{wallet.account}</code>
+                <button type="button" className="btn small" onClick={copyAddress} {...tip(t.tips.copy)}>
+                  {copiedNow ? `✓ ${t.copied}` : t.copy}
                 </button>
-              </span>
+              </div>
             </div>
             {!wallet.exists && <p className="note">{t.notDeployed}</p>}
-            <div className="actions">
-              {wallet.exists ? (
-                <button
-                  type="button"
-                  className="btn primary"
-                  disabled={!!busy}
-                  aria-expanded={panel === 'send'}
-                  onClick={() => setPanel(panel === 'send' ? '' : 'send')}
-                  data-tour="primary"
-                  {...tip(t.tips.send)}
-                >
-                  {t.send}
-                </button>
-              ) : (
+            {!wallet.exists && (
+              <div className="actions">
                 <button type="button" className="btn primary" disabled={!!busy} onClick={activate} data-tour="primary" {...tip(t.tips.activate)}>
                   {busy === 'activate' ? t.activating : t.activate}
                 </button>
-              )}
+              </div>
+            )}
+            <div className="actions money">
+              {/* Send and Receive always sit first; Send waits, explained, until the account exists. */}
+              <span className="tip-host" data-tip={wallet.exists ? t.tips.send : t.tips.sendLocked}>
+                <button
+                  type="button"
+                  className={wallet.exists ? 'btn primary' : 'btn'}
+                  disabled={!!busy || !wallet.exists}
+                  aria-expanded={panel === 'send'}
+                  onClick={() => setPanel(panel === 'send' ? '' : 'send')}
+                  {...(wallet.exists ? { 'data-tour': 'primary' } : {})}
+                  {...tip(wallet.exists ? t.tips.send : t.tips.sendLocked)}
+                >
+                  <span aria-hidden="true">↑</span> {t.send}
+                </button>
+              </span>
               <button
                 type="button"
                 className="btn"
@@ -513,8 +521,10 @@ export function App() {
                 data-tour="receive"
                 {...tip(t.tips.receive)}
               >
-                {t.receive}
+                <span aria-hidden="true">↓</span> {t.receive}
               </button>
+            </div>
+            <div className="actions">
               {wallet.exists && (
                 <button
                   type="button"
@@ -552,6 +562,11 @@ export function App() {
               <div className="panel">
                 <h2 className="panel-title">{t.receivePanel.title}</h2>
                 <p className="seed">{wallet.account}</p>
+                <div className="actions">
+                  <button type="button" className="btn primary" onClick={copyAddress} {...tip(t.tips.copy)}>
+                    {copiedNow ? `✓ ${t.copied}` : t.copy}
+                  </button>
+                </div>
                 <p className="note">{t.receivePanel.body}</p>
               </div>
             )}

@@ -1224,3 +1224,40 @@ h1 {
 .tip-host > button:disabled {
   pointer-events: none;
 }
+
+/* The account address, whole and one click from the clipboard */
+.address-card {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-box);
+  background: var(--paper-2);
+}
+.address-label {
+  grid-column: 1 / -1;
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.address-full {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  word-break: break-all;
+  user-select: all;
+}
+.actions.money .btn {
+  min-width: 132px;
+  justify-content: center;
+}
+.actions.money .btn > span[aria-hidden] {
+  font-weight: 700;
+  margin-right: 4px;
+}
