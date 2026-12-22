@@ -127,10 +127,14 @@ Two independent reviews of the contracts ran during the hackathon, on 2026-12-21
 - The account charges what a signature authorizes, which is never less than what then executes.
 - Payments to muxed (`M…`) destinations are refused.
 - A session should be scoped to a Stellar Asset Contract (the wallet offers only XLM and USDC); a malicious token contract could give `transfer` a different meaning.
+- Rotating the main key does not revoke sessions: each keeps its own key and limits. After rotating because the old key may be exposed, revoke the sessions too.
+- The address follows from the key the account was created with. After a rotation the new seed alone no longer finds it, so the wallet shows the address next to the new seed: keep both.
 
 The session-key tests build the invocation trees by hand and call `__check_auth` directly; the full path with a real ML-DSA signature over a host-computed payload is covered by the testnet runs above, since there is no ML-DSA signer in the Rust test environment.
 
-Open: a single main-key signature can upgrade the account to any uploaded Wasm. With one main key, a delay or a spending limit on that key could be removed by whoever holds it, so the protection offered is to keep the main key cold and give everyday and agent spending to session keys with limits.
+Open: a single main-key signature can upgrade the account to any uploaded Wasm, and the contract does not check what that code does, so a wrong hash could leave the account unusable. Neither the wallet nor the scripts offer an upgrade. With one main key, a delay or a spending limit on that key could be removed by whoever holds it, so the protection offered is to keep the main key cold and give everyday and agent spending to session keys with limits.
+
+The build is reproducible: `stellar contract build` from this repository produces the account Wasm `835bd5bd…94fd` that the testnet factory deploys, so the code here is the code that runs.
 
 Superseded versions remain on testnet but the clients no longer sign for them: v1 (Wasm `b7e9e550…a976`, factory `CBRHYWZG…K673`) and v2 (Wasm `d0cdec38…e781`, factory `CCOEE62U…UX2J`).
 
