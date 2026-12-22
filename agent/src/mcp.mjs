@@ -100,7 +100,12 @@ async function accountStatus() {
 }
 
 async function payApi({ url, max_usdc }) {
-  if (!/^https?:\/\//.test(url)) throw new Error('url must be http(s)');
+  // HTTPS only, except a local server while developing.
+  const target = new URL(url);
+  const local = target.hostname === 'localhost' || target.hostname === '127.0.0.1';
+  if (target.protocol !== 'https:' && !(local && target.protocol === 'http:')) throw new Error('url must be https');
+  // The model fills this in: reject NaN, Infinity and non-positive amounts before they reach BigInt.
+  if (typeof max_usdc !== 'number' || !Number.isFinite(max_usdc) || max_usdc <= 0) throw new Error('max_usdc must be a positive number');
   const status = await sessionStatus();
   if (!status.active) throw new Error(`session not usable: ${status.reason ?? 'expired'}`);
   const cap = [toUnits(max_usdc), toUnits(status.maxPerPayment), toUnits(status.remaining)].reduce((a, b) => (a < b ? a : b));
