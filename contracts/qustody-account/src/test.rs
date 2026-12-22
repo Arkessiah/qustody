@@ -43,7 +43,11 @@ fn deploy(env: &Env, key: &PqKey) -> Address {
 }
 
 fn deploy_at(env: &Env, strkey: &str, key: &PqKey) -> Address {
-    env.register_at(&Address::from_str(env, strkey), QustodyAccount, (key.clone(),))
+    env.register_at(
+        &Address::from_str(env, strkey),
+        QustodyAccount,
+        (key.clone(),),
+    )
 }
 
 /// Proof that the holder of key B controls it, for rotating the account at A.
@@ -52,15 +56,28 @@ fn proof_b(env: &Env) -> PqSignature {
 }
 
 /// Run `__check_auth` the way the host does, with a chosen payload and signature.
-fn check(env: &Env, account: &Address, payload: &[u8], sig: &PqSignature) -> Result<(), Result<Error, soroban_sdk::InvokeError>> {
-    env.try_invoke_contract_check_auth::<Error>(account, &fixed(env, payload), sig.into_val(env), &vec![env])
+fn check(
+    env: &Env,
+    account: &Address,
+    payload: &[u8],
+    sig: &PqSignature,
+) -> Result<(), Result<Error, soroban_sdk::InvokeError>> {
+    env.try_invoke_contract_check_auth::<Error>(
+        account,
+        &fixed(env, payload),
+        sig.into_val(env),
+        &vec![env],
+    )
 }
 
 #[test]
 fn accepts_valid_mldsa65_signature() {
     let env = Env::default();
     let account = deploy(&env, &key65(&env, PK65_A));
-    assert_eq!(check(&env, &account, PAYLOAD, &sig65(&env, SIG65_A)), Ok(()));
+    assert_eq!(
+        check(&env, &account, PAYLOAD, &sig65(&env, SIG65_A)),
+        Ok(())
+    );
 }
 
 #[test]
@@ -111,7 +128,10 @@ fn rejects_level_mismatch() {
     let env = Env::default();
     let account = deploy(&env, &key65(&env, PK65_A));
     let sig = PqSignature::MlDsa87(fixed(&env, SIG87_A));
-    assert_eq!(check(&env, &account, PAYLOAD, &sig), Err(Ok(Error::LevelMismatch)));
+    assert_eq!(
+        check(&env, &account, PAYLOAD, &sig),
+        Err(Ok(Error::LevelMismatch))
+    );
 }
 
 #[test]
@@ -119,7 +139,9 @@ fn rotate_key_without_any_authorization_fails() {
     let env = Env::default();
     let account = deploy(&env, &key65(&env, PK65_A));
     let client = QustodyAccountClient::new(&env, &account);
-    assert!(client.try_rotate_key(&key65(&env, PK65_B), &proof_b(&env)).is_err());
+    assert!(client
+        .try_rotate_key(&key65(&env, PK65_B), &proof_b(&env))
+        .is_err());
     assert_eq!(client.key(), key65(&env, PK65_A));
 }
 
@@ -196,7 +218,9 @@ fn upgrade_without_any_authorization_fails() {
     let env = Env::default();
     let account = deploy(&env, &key65(&env, PK65_A));
     let client = QustodyAccountClient::new(&env, &account);
-    assert!(client.try_upgrade(&BytesN::from_array(&env, &[7u8; 32])).is_err());
+    assert!(client
+        .try_upgrade(&BytesN::from_array(&env, &[7u8; 32]))
+        .is_err());
 }
 
 #[test]
@@ -205,8 +229,14 @@ fn after_rotation_only_the_new_key_signs() {
     env.mock_all_auths();
     let account = deploy(&env, &key65(&env, PK65_A));
     QustodyAccountClient::new(&env, &account).rotate_key(&key65(&env, PK65_B), &proof_b(&env));
-    assert!(check(&env, &account, PAYLOAD, &sig65(&env, SIG65_A)).is_err(), "old key must stop working");
-    assert_eq!(check(&env, &account, PAYLOAD, &sig65(&env, SIG65_B)), Ok(()));
+    assert!(
+        check(&env, &account, PAYLOAD, &sig65(&env, SIG65_A)).is_err(),
+        "old key must stop working"
+    );
+    assert_eq!(
+        check(&env, &account, PAYLOAD, &sig65(&env, SIG65_B)),
+        Ok(())
+    );
 }
 
 #[test]
@@ -229,7 +259,9 @@ fn rotation_needs_a_proof_made_by_the_new_key() {
     env.mock_all_auths();
     let account = deploy(&env, &key65(&env, PK65_A));
     let client = QustodyAccountClient::new(&env, &account);
-    assert!(client.try_rotate_key(&key65(&env, PK65_B), &sig65(&env, PROOF65_A)).is_err());
+    assert!(client
+        .try_rotate_key(&key65(&env, PK65_B), &sig65(&env, PROOF65_A))
+        .is_err());
     assert_eq!(client.key(), key65(&env, PK65_A));
 }
 
@@ -240,14 +272,21 @@ fn rotation_proof_must_match_the_new_key_level() {
     let account = deploy(&env, &key65(&env, PK65_A));
     let client = QustodyAccountClient::new(&env, &account);
     let proof87 = PqSignature::MlDsa87(fixed(&env, PROOF87_B));
-    assert_eq!(client.try_rotate_key(&key65(&env, PK65_B), &proof87), Err(Ok(Error::ProofLevelMismatch)));
+    assert_eq!(
+        client.try_rotate_key(&key65(&env, PK65_B), &proof87),
+        Err(Ok(Error::ProofLevelMismatch))
+    );
 }
 
 // Token integration. A real network run (client/scripts/transfer.mjs) proves the full path
 // with an ML-DSA signature over the host-computed payload; here we pin down the two facts
 // that path relies on: the token asks the custody account itself, and nothing moves without it.
 
-fn token_held_by_account(env: &Env, account: &Address, amount: i128) -> soroban_sdk::token::Client<'static> {
+fn token_held_by_account(
+    env: &Env,
+    account: &Address,
+    amount: i128,
+) -> soroban_sdk::token::Client<'static> {
     let issuer = Address::generate(env);
     let sac = env.register_stellar_asset_contract_v2(issuer);
     soroban_sdk::token::StellarAssetClient::new(env, &sac.address())
@@ -319,7 +358,14 @@ mod sessions {
     }
 
     fn scope(f: &Fixture, recipients: Vec<Address>) -> SessionScope {
-        SessionScope { token: f.token.clone(), recipients, max_per_payment: 100, budget: 250, window: 100, expires: 1_000 }
+        SessionScope {
+            token: f.token.clone(),
+            recipients,
+            max_per_payment: 100,
+            budget: 250,
+            window: 100,
+            expires: 1_000,
+        }
     }
 
     /// Account at A with main key A and session 0 for key B: 100 per payment, 250 per
@@ -328,37 +374,72 @@ mod sessions {
         let env = Env::default();
         env.mock_all_auths();
         let account = deploy(&env, &key65(&env, PK65_A));
-        let f = Fixture { token: Address::generate(&env), shop: Address::generate(&env), account, env };
-        let id = QustodyAccountClient::new(&f.env, &f.account).add_session(&key65(&f.env, PK65_B), &scope(&f, vec![&f.env, f.shop.clone()]));
+        let f = Fixture {
+            token: Address::generate(&env),
+            shop: Address::generate(&env),
+            account,
+            env,
+        };
+        let id = QustodyAccountClient::new(&f.env, &f.account).add_session(
+            &key65(&f.env, PK65_B),
+            &scope(&f, vec![&f.env, f.shop.clone()]),
+        );
         assert_eq!(id, 0);
         f
     }
 
     fn session_sig(env: &Env, id: u32, sig: &[u8]) -> AccountSignature {
-        AccountSignature::Session(SessionSignature { id, sig: sig65(env, sig) })
+        AccountSignature::Session(SessionSignature {
+            id,
+            sig: sig65(env, sig),
+        })
     }
 
     fn call(env: &Env, contract: &Address, fn_name: &str, args: Vec<soroban_sdk::Val>) -> Context {
-        Context::Contract(ContractContext { contract: contract.clone(), fn_name: Symbol::new(env, fn_name), args })
+        Context::Contract(ContractContext {
+            contract: contract.clone(),
+            fn_name: Symbol::new(env, fn_name),
+            args,
+        })
     }
 
     fn transfer(f: &Fixture, from: &Address, to: &Address, amount: i128) -> Context {
-        call(&f.env, &f.token, "transfer", (from.clone(), to.clone(), amount).into_val(&f.env))
+        call(
+            &f.env,
+            &f.token,
+            "transfer",
+            (from.clone(), to.clone(), amount).into_val(&f.env),
+        )
     }
 
-    fn pay(f: &Fixture, sig: &AccountSignature, calls: Vec<Context>) -> Result<(), Result<Error, soroban_sdk::InvokeError>> {
-        f.env.try_invoke_contract_check_auth::<Error>(&f.account, &fixed(&f.env, PAYLOAD), sig.into_val(&f.env), &calls)
+    fn pay(
+        f: &Fixture,
+        sig: &AccountSignature,
+        calls: Vec<Context>,
+    ) -> Result<(), Result<Error, soroban_sdk::InvokeError>> {
+        f.env.try_invoke_contract_check_auth::<Error>(
+            &f.account,
+            &fixed(&f.env, PAYLOAD),
+            sig.into_val(&f.env),
+            &calls,
+        )
     }
 
     fn pay_shop(f: &Fixture, amount: i128) -> Result<(), Result<Error, soroban_sdk::InvokeError>> {
-        pay(f, &session_sig(&f.env, 0, S65_B_0), vec![&f.env, transfer(f, &f.account, &f.shop, amount)])
+        pay(
+            f,
+            &session_sig(&f.env, 0, S65_B_0),
+            vec![&f.env, transfer(f, &f.account, &f.shop, amount)],
+        )
     }
 
     #[test]
     fn pays_within_scope_and_records_the_spend() {
         let f = fixture();
         assert_eq!(pay_shop(&f, 100), Ok(()));
-        let (_, spending) = QustodyAccountClient::new(&f.env, &f.account).session(&0).unwrap();
+        let (_, spending) = QustodyAccountClient::new(&f.env, &f.account)
+            .session(&0)
+            .unwrap();
         assert_eq!(spending.spent, 100);
     }
 
@@ -368,7 +449,11 @@ mod sessions {
         assert_eq!(pay_shop(&f, 100), Ok(()));
         assert_eq!(pay_shop(&f, 100), Ok(()));
         assert_eq!(pay_shop(&f, 100), Err(Ok(Error::OverBudget)));
-        assert_eq!(pay_shop(&f, 50), Ok(()), "exactly the remaining 50 still fits");
+        assert_eq!(
+            pay_shop(&f, 50),
+            Ok(()),
+            "exactly the remaining 50 still fits"
+        );
     }
 
     #[test]
@@ -386,7 +471,10 @@ mod sessions {
         let f = fixture();
         let t = transfer(&f, &f.account, &f.shop, 100);
         let three = vec![&f.env, t.clone(), t.clone(), t.clone()];
-        assert_eq!(pay(&f, &session_sig(&f.env, 0, S65_B_0), three), Err(Ok(Error::OverBudget)));
+        assert_eq!(
+            pay(&f, &session_sig(&f.env, 0, S65_B_0), three),
+            Err(Ok(Error::OverBudget))
+        );
         let two = vec![&f.env, t.clone(), t];
         assert_eq!(pay(&f, &session_sig(&f.env, 0, S65_B_0), two), Ok(()));
     }
@@ -409,10 +497,28 @@ mod sessions {
         let f = fixture();
         let sig = session_sig(&f.env, 0, S65_B_0);
         let stranger = Address::generate(&f.env);
-        assert_eq!(pay(&f, &sig, vec![&f.env, transfer(&f, &f.account, &stranger, 10)]), Err(Ok(Error::OutOfScope)));
-        let other_token = call(&f.env, &stranger, "transfer", (f.account.clone(), f.shop.clone(), 10_i128).into_val(&f.env));
-        assert_eq!(pay(&f, &sig, vec![&f.env, other_token]), Err(Ok(Error::OutOfScope)));
-        assert_eq!(pay(&f, &sig, vec![&f.env, transfer(&f, &stranger, &f.shop, 10)]), Err(Ok(Error::OutOfScope)));
+        assert_eq!(
+            pay(
+                &f,
+                &sig,
+                vec![&f.env, transfer(&f, &f.account, &stranger, 10)]
+            ),
+            Err(Ok(Error::OutOfScope))
+        );
+        let other_token = call(
+            &f.env,
+            &stranger,
+            "transfer",
+            (f.account.clone(), f.shop.clone(), 10_i128).into_val(&f.env),
+        );
+        assert_eq!(
+            pay(&f, &sig, vec![&f.env, other_token]),
+            Err(Ok(Error::OutOfScope))
+        );
+        assert_eq!(
+            pay(&f, &sig, vec![&f.env, transfer(&f, &stranger, &f.shop, 10)]),
+            Err(Ok(Error::OutOfScope))
+        );
     }
 
     #[test]
@@ -420,8 +526,17 @@ mod sessions {
         let f = fixture();
         let sig = session_sig(&f.env, 0, S65_B_0);
         for name in ["approve", "transfer_from", "burn", "set_admin"] {
-            let c = call(&f.env, &f.token, name, (f.account.clone(), f.shop.clone(), 10_i128).into_val(&f.env));
-            assert_eq!(pay(&f, &sig, vec![&f.env, c]), Err(Ok(Error::OutOfScope)), "{name}");
+            let c = call(
+                &f.env,
+                &f.token,
+                name,
+                (f.account.clone(), f.shop.clone(), 10_i128).into_val(&f.env),
+            );
+            assert_eq!(
+                pay(&f, &sig, vec![&f.env, c]),
+                Err(Ok(Error::OutOfScope)),
+                "{name}"
+            );
         }
     }
 
@@ -433,15 +548,26 @@ mod sessions {
         let sig = session_sig(&f.env, 0, S65_B_0);
         for name in ["rotate_key", "upgrade", "add_session", "revoke_session"] {
             let c = call(&f.env, &f.account, name, vec![&f.env]);
-            assert_eq!(pay(&f, &sig, vec![&f.env, c]), Err(Ok(Error::OutOfScope)), "{name}");
+            assert_eq!(
+                pay(&f, &sig, vec![&f.env, c]),
+                Err(Ok(Error::OutOfScope)),
+                "{name}"
+            );
         }
     }
 
     #[test]
     fn refuses_a_tree_that_hides_an_account_call_after_a_valid_payment() {
         let f = fixture();
-        let calls = vec![&f.env, transfer(&f, &f.account, &f.shop, 10), call(&f.env, &f.account, "upgrade", vec![&f.env])];
-        assert_eq!(pay(&f, &session_sig(&f.env, 0, S65_B_0), calls), Err(Ok(Error::OutOfScope)));
+        let calls = vec![
+            &f.env,
+            transfer(&f, &f.account, &f.shop, 10),
+            call(&f.env, &f.account, "upgrade", vec![&f.env]),
+        ];
+        assert_eq!(
+            pay(&f, &session_sig(&f.env, 0, S65_B_0), calls),
+            Err(Ok(Error::OutOfScope))
+        );
     }
 
     #[test]
@@ -452,7 +578,10 @@ mod sessions {
             executable: ContractExecutable::Wasm(BytesN::from_array(&f.env, &[1u8; 32])),
             salt: BytesN::from_array(&f.env, &[2u8; 32]),
         });
-        assert_eq!(pay(&f, &sig, vec![&f.env, create]), Err(Ok(Error::OutOfScope)));
+        assert_eq!(
+            pay(&f, &sig, vec![&f.env, create]),
+            Err(Ok(Error::OutOfScope))
+        );
         assert_eq!(pay(&f, &sig, vec![&f.env]), Err(Ok(Error::OutOfScope)));
     }
 
@@ -460,7 +589,11 @@ mod sessions {
     fn stops_after_expiry() {
         let f = fixture();
         f.env.ledger().set_sequence_number(1_000);
-        assert_eq!(pay_shop(&f, 10), Ok(()), "the expiry ledger itself still counts");
+        assert_eq!(
+            pay_shop(&f, 10),
+            Ok(()),
+            "the expiry ledger itself still counts"
+        );
         f.env.ledger().set_sequence_number(1_001);
         assert_eq!(pay_shop(&f, 10), Err(Ok(Error::SessionExpired)));
     }
@@ -470,16 +603,27 @@ mod sessions {
         let f = fixture();
         QustodyAccountClient::new(&f.env, &f.account).revoke_session(&0);
         assert_eq!(pay_shop(&f, 10), Err(Ok(Error::NoSession)));
-        assert!(QustodyAccountClient::new(&f.env, &f.account).session(&0).is_none());
+        assert!(QustodyAccountClient::new(&f.env, &f.account)
+            .session(&0)
+            .is_none());
     }
 
     #[test]
     fn a_signature_is_bound_to_its_session_id() {
         let f = fixture();
         let client = QustodyAccountClient::new(&f.env, &f.account);
-        assert_eq!(client.add_session(&key65(&f.env, PK65_B), &scope(&f, vec![&f.env, f.shop.clone()])), 1);
+        assert_eq!(
+            client.add_session(
+                &key65(&f.env, PK65_B),
+                &scope(&f, vec![&f.env, f.shop.clone()])
+            ),
+            1
+        );
         let t = vec![&f.env, transfer(&f, &f.account, &f.shop, 10)];
-        assert!(pay(&f, &session_sig(&f.env, 1, S65_B_0), t.clone()).is_err(), "id 0 signature used as id 1");
+        assert!(
+            pay(&f, &session_sig(&f.env, 1, S65_B_0), t.clone()).is_err(),
+            "id 0 signature used as id 1"
+        );
         assert_eq!(pay(&f, &session_sig(&f.env, 1, S65_B_1), t), Ok(()));
     }
 
@@ -487,9 +631,15 @@ mod sessions {
     fn main_and_session_signatures_do_not_pass_for_each_other() {
         // Give key A (the main key) a session too, so only the domain separation differs.
         let f = fixture();
-        QustodyAccountClient::new(&f.env, &f.account).add_session(&key65(&f.env, PK65_A), &scope(&f, vec![&f.env, f.shop.clone()]));
+        QustodyAccountClient::new(&f.env, &f.account).add_session(
+            &key65(&f.env, PK65_A),
+            &scope(&f, vec![&f.env, f.shop.clone()]),
+        );
         let t = vec![&f.env, transfer(&f, &f.account, &f.shop, 10)];
-        let main_as_session = AccountSignature::Session(SessionSignature { id: 1, sig: sig65(&f.env, SIG65_A) });
+        let main_as_session = AccountSignature::Session(SessionSignature {
+            id: 1,
+            sig: sig65(&f.env, SIG65_A),
+        });
         assert!(pay(&f, &main_as_session, t.clone()).is_err());
         let session_as_main = AccountSignature::MlDsa65(fixed(&f.env, S65_A_0));
         assert!(pay(&f, &session_as_main, t).is_err());
@@ -502,7 +652,14 @@ mod sessions {
         let shop = Address::generate(&env);
         let token = Address::generate(&env);
         let b = deploy_at(&env, ADDR_B, &key65(&env, PK65_A));
-        let scope = SessionScope { token: token.clone(), recipients: vec![&env, shop.clone()], max_per_payment: 100, budget: 250, window: 100, expires: 1_000 };
+        let scope = SessionScope {
+            token: token.clone(),
+            recipients: vec![&env, shop.clone()],
+            max_per_payment: 100,
+            budget: 250,
+            window: 100,
+            expires: 1_000,
+        };
         QustodyAccountClient::new(&env, &b).add_session(&key65(&env, PK65_B), &scope);
         let calls = vec![
             &env,
@@ -512,9 +669,22 @@ mod sessions {
                 args: (b.clone(), shop, 10_i128).into_val(&env),
             }),
         ];
-        let made_for_a = AccountSignature::Session(SessionSignature { id: 0, sig: sig65(&env, S65_B_0) });
-        let made_for_b = AccountSignature::Session(SessionSignature { id: 0, sig: sig65(&env, S65_B_0_AT_B) });
-        let check = |s: &AccountSignature| env.try_invoke_contract_check_auth::<Error>(&b, &fixed(&env, PAYLOAD), s.into_val(&env), &calls);
+        let made_for_a = AccountSignature::Session(SessionSignature {
+            id: 0,
+            sig: sig65(&env, S65_B_0),
+        });
+        let made_for_b = AccountSignature::Session(SessionSignature {
+            id: 0,
+            sig: sig65(&env, S65_B_0_AT_B),
+        });
+        let check = |s: &AccountSignature| {
+            env.try_invoke_contract_check_auth::<Error>(
+                &b,
+                &fixed(&env, PAYLOAD),
+                s.into_val(&env),
+                &calls,
+            )
+        };
         assert!(check(&made_for_a).is_err());
         assert_eq!(check(&made_for_b), Ok(()));
     }
@@ -524,7 +694,10 @@ mod sessions {
         let f = fixture();
         let client = QustodyAccountClient::new(&f.env, &f.account);
         client.revoke_session(&0);
-        assert_eq!(client.add_session(&key65(&f.env, PK65_B), &scope(&f, vec![&f.env])), 1);
+        assert_eq!(
+            client.add_session(&key65(&f.env, PK65_B), &scope(&f, vec![&f.env])),
+            1
+        );
         let anyone = Address::generate(&f.env);
         let calls = vec![&f.env, transfer(&f, &f.account, &anyone, 10)];
         assert_eq!(pay(&f, &session_sig(&f.env, 1, S65_B_1), calls), Ok(()));
@@ -533,8 +706,18 @@ mod sessions {
     #[test]
     fn session_level_must_match_its_key() {
         let f = fixture();
-        let sig = AccountSignature::Session(SessionSignature { id: 0, sig: PqSignature::MlDsa87(fixed(&f.env, S87_B_0)) });
-        assert_eq!(pay(&f, &sig, vec![&f.env, transfer(&f, &f.account, &f.shop, 10)]), Err(Ok(Error::LevelMismatch)));
+        let sig = AccountSignature::Session(SessionSignature {
+            id: 0,
+            sig: PqSignature::MlDsa87(fixed(&f.env, S87_B_0)),
+        });
+        assert_eq!(
+            pay(
+                &f,
+                &sig,
+                vec![&f.env, transfer(&f, &f.account, &f.shop, 10)]
+            ),
+            Err(Ok(Error::LevelMismatch))
+        );
     }
 
     #[test]
@@ -542,19 +725,41 @@ mod sessions {
         let f = fixture();
         let client = QustodyAccountClient::new(&f.env, &f.account);
         let good = scope(&f, vec![&f.env]);
-        let mut bad = std::vec::Vec::new();
-        bad.push(SessionScope { budget: 50, ..good.clone() });
-        bad.push(SessionScope { max_per_payment: 0, ..good.clone() });
-        bad.push(SessionScope { window: 0, ..good.clone() });
-        bad.push(SessionScope { expires: 0, ..good.clone() });
+        let mut bad = std::vec![
+            SessionScope {
+                budget: 50,
+                ..good.clone()
+            },
+            SessionScope {
+                max_per_payment: 0,
+                ..good.clone()
+            },
+            SessionScope {
+                window: 0,
+                ..good.clone()
+            },
+            SessionScope {
+                expires: 0,
+                ..good.clone()
+            },
+        ];
         let mut many = vec![&f.env];
         for _ in 0..(MAX_RECIPIENTS + 1) {
             many.push_back(Address::generate(&f.env));
         }
-        bad.push(SessionScope { recipients: many, ..good.clone() });
-        bad.push(SessionScope { token: f.account.clone(), ..good.clone() });
+        bad.push(SessionScope {
+            recipients: many,
+            ..good.clone()
+        });
+        bad.push(SessionScope {
+            token: f.account.clone(),
+            ..good.clone()
+        });
         for s in bad {
-            assert_eq!(client.try_add_session(&key65(&f.env, PK65_B), &s), Err(Ok(Error::InvalidScope)));
+            assert_eq!(
+                client.try_add_session(&key65(&f.env, PK65_B), &s),
+                Err(Ok(Error::InvalidScope))
+            );
         }
     }
 
@@ -564,7 +769,10 @@ mod sessions {
         assert_eq!(pay_shop(&f, 100), Ok(()));
         assert_eq!(pay_shop(&f, 100), Ok(()));
         assert_eq!(pay_shop(&f, 50), Ok(()));
-        assert_eq!(QustodyAccountClient::new(&f.env, &f.account).available(&0), 0);
+        assert_eq!(
+            QustodyAccountClient::new(&f.env, &f.account).available(&0),
+            0
+        );
         assert_eq!(pay_shop(&f, 1), Err(Ok(Error::OverBudget)));
     }
 
@@ -578,7 +786,11 @@ mod sessions {
         assert_eq!(client.available(&0), 50);
         assert_eq!(pay_shop(&f, 100), Err(Ok(Error::OverBudget)));
         f.env.ledger().set_sequence_number(100);
-        assert_eq!(client.available(&0), 250, "a new window starts with the full budget");
+        assert_eq!(
+            client.available(&0),
+            250,
+            "a new window starts with the full budget"
+        );
         assert_eq!(pay_shop(&f, 100), Ok(()));
     }
 
@@ -598,7 +810,10 @@ mod sessions {
     fn an_unknown_session_id_is_refused() {
         let f = fixture();
         let calls = vec![&f.env, transfer(&f, &f.account, &f.shop, 10)];
-        assert_eq!(pay(&f, &session_sig(&f.env, 7, S65_B_0), calls), Err(Ok(Error::NoSession)));
+        assert_eq!(
+            pay(&f, &session_sig(&f.env, 7, S65_B_0), calls),
+            Err(Ok(Error::NoSession))
+        );
     }
 
     #[test]
@@ -606,18 +821,29 @@ mod sessions {
         let f = fixture();
         let client = QustodyAccountClient::new(&f.env, &f.account);
         client.revoke_session(&0);
-        let wide = SessionScope { max_per_payment: i128::MAX, budget: i128::MAX, ..scope(&f, vec![&f.env, f.shop.clone()]) };
+        let wide = SessionScope {
+            max_per_payment: i128::MAX,
+            budget: i128::MAX,
+            ..scope(&f, vec![&f.env, f.shop.clone()])
+        };
         assert_eq!(client.add_session(&key65(&f.env, PK65_B), &wide), 1);
         let t = transfer(&f, &f.account, &f.shop, i128::MAX);
         let calls = vec![&f.env, t.clone(), t];
-        assert_eq!(pay(&f, &session_sig(&f.env, 1, S65_B_1), calls), Err(Ok(Error::OutOfScope)));
+        assert_eq!(
+            pay(&f, &session_sig(&f.env, 1, S65_B_1), calls),
+            Err(Ok(Error::OutOfScope))
+        );
     }
 
     #[test]
     fn expiry_cannot_outlive_storage() {
         let f = fixture();
-        let too_far = SessionScope { expires: f.env.storage().max_ttl(), ..scope(&f, vec![&f.env]) };
-        let r = QustodyAccountClient::new(&f.env, &f.account).try_add_session(&key65(&f.env, PK65_B), &too_far);
+        let too_far = SessionScope {
+            expires: f.env.storage().max_ttl(),
+            ..scope(&f, vec![&f.env])
+        };
+        let r = QustodyAccountClient::new(&f.env, &f.account)
+            .try_add_session(&key65(&f.env, PK65_B), &too_far);
         assert_eq!(r, Err(Ok(Error::InvalidScope)));
     }
 
@@ -634,7 +860,9 @@ mod sessions {
             window: 1,
             expires: 10,
         };
-        assert!(client.try_add_session(&key65(&env, PK65_B), &scope).is_err());
+        assert!(client
+            .try_add_session(&key65(&env, PK65_B), &scope)
+            .is_err());
         env.mock_all_auths();
         client.add_session(&key65(&env, PK65_B), &scope);
         env.set_auths(&[]);

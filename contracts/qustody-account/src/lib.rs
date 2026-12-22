@@ -197,9 +197,13 @@ impl QustodyAccount {
     pub fn rotate_key(env: Env, new_key: PqKey, proof: PqSignature) -> Result<(), Error> {
         let this = env.current_contract_address();
         this.require_auth();
-        verify(&env, &new_key, &this.to_xdr(&env), proof, ROTATE_CONTEXT).map_err(|_| Error::ProofLevelMismatch)?;
+        verify(&env, &new_key, &this.to_xdr(&env), proof, ROTATE_CONTEXT)
+            .map_err(|_| Error::ProofLevelMismatch)?;
         write_key(&env, &new_key);
-        KeyRotated { level: level_of(&new_key) }.publish(&env);
+        KeyRotated {
+            level: level_of(&new_key),
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -222,17 +226,43 @@ impl QustodyAccount {
         if !valid {
             return Err(Error::InvalidScope);
         }
-        let id: u32 = env.storage().instance().get(&DataKey::NextSession).unwrap_or(0);
-        env.storage().instance().set(&DataKey::NextSession, &(id + 1));
-        let session = Session { key, scope: scope.clone() };
-        let spending = Spending { window_start: now, spent: 0 };
-        env.storage().persistent().set(&DataKey::Session(id), &session);
-        env.storage().persistent().set(&DataKey::Spent(id), &spending);
+        let id: u32 = env
+            .storage()
+            .instance()
+            .get(&DataKey::NextSession)
+            .unwrap_or(0);
+        env.storage()
+            .instance()
+            .set(&DataKey::NextSession, &(id + 1));
+        let session = Session {
+            key,
+            scope: scope.clone(),
+        };
+        let spending = Spending {
+            window_start: now,
+            spent: 0,
+        };
+        env.storage()
+            .persistent()
+            .set(&DataKey::Session(id), &session);
+        env.storage()
+            .persistent()
+            .set(&DataKey::Spent(id), &spending);
         // Live a day past expiry, within the network's maximum.
         let live = (scope.expires - now) + DAY_IN_LEDGERS;
-        env.storage().persistent().extend_ttl(&DataKey::Session(id), live, live);
-        env.storage().persistent().extend_ttl(&DataKey::Spent(id), live, live);
-        SessionAdded { id, token: scope.token, budget: scope.budget, expires: scope.expires }.publish(&env);
+        env.storage()
+            .persistent()
+            .extend_ttl(&DataKey::Session(id), live, live);
+        env.storage()
+            .persistent()
+            .extend_ttl(&DataKey::Spent(id), live, live);
+        SessionAdded {
+            id,
+            token: scope.token,
+            budget: scope.budget,
+            expires: scope.expires,
+        }
+        .publish(&env);
         Ok(id)
     }
 
@@ -279,7 +309,8 @@ impl QustodyAccount {
     /// would hand control of this account's code to whoever owns that reference.
     pub fn upgrade(env: Env, wasm_hash: BytesN<32>) {
         env.current_contract_address().require_auth();
-        env.deployer().update_current_contract(ContractExecutable::Wasm(wasm_hash.clone()));
+        env.deployer()
+            .update_current_contract(ContractExecutable::Wasm(wasm_hash.clone()));
         Upgraded { wasm_hash }.publish(&env);
     }
 }
@@ -307,10 +338,26 @@ impl CustomAccountInterface for QustodyAccount {
         let mut msg = Bytes::from(signature_payload.to_bytes());
         msg.append(&env.current_contract_address().to_xdr(&env));
         match signature {
-            AccountSignature::MlDsa65(sig) => verify(&env, &read_key(&env)?, &msg, PqSignature::MlDsa65(sig), AUTH_CONTEXT)?,
-            AccountSignature::MlDsa87(sig) => verify(&env, &read_key(&env)?, &msg, PqSignature::MlDsa87(sig), AUTH_CONTEXT)?,
+            AccountSignature::MlDsa65(sig) => verify(
+                &env,
+                &read_key(&env)?,
+                &msg,
+                PqSignature::MlDsa65(sig),
+                AUTH_CONTEXT,
+            )?,
+            AccountSignature::MlDsa87(sig) => verify(
+                &env,
+                &read_key(&env)?,
+                &msg,
+                PqSignature::MlDsa87(sig),
+                AUTH_CONTEXT,
+            )?,
             AccountSignature::Session(SessionSignature { id, sig }) => {
-                let session: Session = env.storage().persistent().get(&DataKey::Session(id)).ok_or(Error::NoSession)?;
+                let session: Session = env
+                    .storage()
+                    .persistent()
+                    .get(&DataKey::Session(id))
+                    .ok_or(Error::NoSession)?;
                 let now = env.ledger().sequence();
                 if now > session.scope.expires {
                     return Err(Error::SessionExpired);
@@ -321,7 +368,9 @@ impl CustomAccountInterface for QustodyAccount {
                 charge(&env, id, &session.scope, total, now)?;
             }
         }
-        env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
         Ok(())
     }
 }
@@ -340,12 +389,19 @@ fn spend_in_scope(env: &Env, scope: &SessionScope, contexts: &Vec<Context>) -> R
         let Context::Contract(call) = context else {
             return Err(Error::OutOfScope);
         };
-        if call.contract == this || call.contract != scope.token || call.fn_name != transfer || call.args.len() != 3 {
+        if call.contract == this
+            || call.contract != scope.token
+            || call.fn_name != transfer
+            || call.args.len() != 3
+        {
             return Err(Error::OutOfScope);
         }
-        let from = Address::try_from_val(env, &call.args.get_unchecked(0)).map_err(|_| Error::OutOfScope)?;
-        let to = Address::try_from_val(env, &call.args.get_unchecked(1)).map_err(|_| Error::OutOfScope)?;
-        let amount = i128::try_from_val(env, &call.args.get_unchecked(2)).map_err(|_| Error::OutOfScope)?;
+        let from = Address::try_from_val(env, &call.args.get_unchecked(0))
+            .map_err(|_| Error::OutOfScope)?;
+        let to = Address::try_from_val(env, &call.args.get_unchecked(1))
+            .map_err(|_| Error::OutOfScope)?;
+        let amount =
+            i128::try_from_val(env, &call.args.get_unchecked(2)).map_err(|_| Error::OutOfScope)?;
         if from != this || amount <= 0 || amount > scope.max_per_payment {
             return Err(Error::OutOfScope);
         }
@@ -361,11 +417,21 @@ fn spend_in_scope(env: &Env, scope: &SessionScope, contexts: &Vec<Context>) -> R
 /// has ended. If the transaction fails later, the host rolls this write back.
 fn charge(env: &Env, id: u32, scope: &SessionScope, amount: i128, now: u32) -> Result<(), Error> {
     let key = DataKey::Spent(id);
-    let mut spending: Spending = env.storage().persistent().get(&key).ok_or(Error::NoSession)?;
+    let mut spending: Spending = env
+        .storage()
+        .persistent()
+        .get(&key)
+        .ok_or(Error::NoSession)?;
     if now >= spending.window_start.saturating_add(scope.window) {
-        spending = Spending { window_start: now, spent: 0 };
+        spending = Spending {
+            window_start: now,
+            spent: 0,
+        };
     }
-    let spent = spending.spent.checked_add(amount).ok_or(Error::OverBudget)?;
+    let spent = spending
+        .spent
+        .checked_add(amount)
+        .ok_or(Error::OverBudget)?;
     if spent > scope.budget {
         return Err(Error::OverBudget);
     }
@@ -379,20 +445,29 @@ fn charge(env: &Env, id: u32, scope: &SessionScope, amount: i128, now: u32) -> R
 fn verify(env: &Env, key: &PqKey, msg: &Bytes, sig: PqSignature, ctx: &[u8]) -> Result<(), Error> {
     let ctx = Bytes::from_slice(env, ctx);
     match (key, sig) {
-        (PqKey::MlDsa65(pk), PqSignature::MlDsa65(sig)) => env.crypto().ml_dsa_65_verify(pk, msg, &sig, &ctx),
-        (PqKey::MlDsa87(pk), PqSignature::MlDsa87(sig)) => env.crypto().ml_dsa_87_verify(pk, msg, &sig, &ctx),
+        (PqKey::MlDsa65(pk), PqSignature::MlDsa65(sig)) => {
+            env.crypto().ml_dsa_65_verify(pk, msg, &sig, &ctx)
+        }
+        (PqKey::MlDsa87(pk), PqSignature::MlDsa87(sig)) => {
+            env.crypto().ml_dsa_87_verify(pk, msg, &sig, &ctx)
+        }
         _ => return Err(Error::LevelMismatch),
     }
     Ok(())
 }
 
 fn read_key(env: &Env) -> Result<PqKey, Error> {
-    env.storage().instance().get(&DataKey::Key).ok_or(Error::NoKey)
+    env.storage()
+        .instance()
+        .get(&DataKey::Key)
+        .ok_or(Error::NoKey)
 }
 
 fn write_key(env: &Env, key: &PqKey) {
     env.storage().instance().set(&DataKey::Key, key);
-    env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+    env.storage()
+        .instance()
+        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
 }
 
 fn level_of(key: &PqKey) -> u32 {

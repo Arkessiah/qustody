@@ -40,26 +40,46 @@ macro_rules! level_tests {
             #[test]
             fn accepts_valid_signature_with_empty_context() {
                 let (env, c) = setup();
-                c.$call(&fixed(&env, PK), &bytes(&env, MSG), &fixed(&env, SIG_EMPTY), &bytes(&env, b""));
+                c.$call(
+                    &fixed(&env, PK),
+                    &bytes(&env, MSG),
+                    &fixed(&env, SIG_EMPTY),
+                    &bytes(&env, b""),
+                );
             }
 
             #[test]
             fn accepts_valid_signature_with_context() {
                 let (env, c) = setup();
-                c.$call(&fixed(&env, PK), &bytes(&env, MSG), &fixed(&env, SIG_CTX), &bytes(&env, b"qustody"));
+                c.$call(
+                    &fixed(&env, PK),
+                    &bytes(&env, MSG),
+                    &fixed(&env, SIG_CTX),
+                    &bytes(&env, b"qustody"),
+                );
             }
 
             #[test]
             fn rejects_tampered_signature() {
                 let (env, c) = setup();
-                let r = c.$try_call(&fixed(&env, PK), &bytes(&env, MSG), &tampered(&env, SIG_EMPTY), &bytes(&env, b""));
+                let r = c.$try_call(
+                    &fixed(&env, PK),
+                    &bytes(&env, MSG),
+                    &tampered(&env, SIG_EMPTY),
+                    &bytes(&env, b""),
+                );
                 assert!(r.is_err());
             }
 
             #[test]
             fn rejects_other_message() {
                 let (env, c) = setup();
-                let r = c.$try_call(&fixed(&env, PK), &bytes(&env, b"qustody:probe:v2"), &fixed(&env, SIG_EMPTY), &bytes(&env, b""));
+                let r = c.$try_call(
+                    &fixed(&env, PK),
+                    &bytes(&env, b"qustody:probe:v2"),
+                    &fixed(&env, SIG_EMPTY),
+                    &bytes(&env, b""),
+                );
                 assert!(r.is_err());
             }
 
@@ -67,13 +87,39 @@ macro_rules! level_tests {
             fn rejects_wrong_context() {
                 // Signed with context "qustody", verified with an empty one: domain separation must hold.
                 let (env, c) = setup();
-                let r = c.$try_call(&fixed(&env, PK), &bytes(&env, MSG), &fixed(&env, SIG_CTX), &bytes(&env, b""));
+                let r = c.$try_call(
+                    &fixed(&env, PK),
+                    &bytes(&env, MSG),
+                    &fixed(&env, SIG_CTX),
+                    &bytes(&env, b""),
+                );
                 assert!(r.is_err());
             }
         }
     };
 }
 
-level_tests!(mldsa44, verify_44, try_verify_44, "../test-vectors/mldsa44.pk.bin", "../test-vectors/mldsa44.empty.sig.bin", "../test-vectors/mldsa44.qustody.sig.bin");
-level_tests!(mldsa65, verify_65, try_verify_65, "../test-vectors/mldsa65.pk.bin", "../test-vectors/mldsa65.empty.sig.bin", "../test-vectors/mldsa65.qustody.sig.bin");
-level_tests!(mldsa87, verify_87, try_verify_87, "../test-vectors/mldsa87.pk.bin", "../test-vectors/mldsa87.empty.sig.bin", "../test-vectors/mldsa87.qustody.sig.bin");
+level_tests!(
+    mldsa44,
+    verify_44,
+    try_verify_44,
+    "../test-vectors/mldsa44.pk.bin",
+    "../test-vectors/mldsa44.empty.sig.bin",
+    "../test-vectors/mldsa44.qustody.sig.bin"
+);
+level_tests!(
+    mldsa65,
+    verify_65,
+    try_verify_65,
+    "../test-vectors/mldsa65.pk.bin",
+    "../test-vectors/mldsa65.empty.sig.bin",
+    "../test-vectors/mldsa65.qustody.sig.bin"
+);
+level_tests!(
+    mldsa87,
+    verify_87,
+    try_verify_87,
+    "../test-vectors/mldsa87.pk.bin",
+    "../test-vectors/mldsa87.empty.sig.bin",
+    "../test-vectors/mldsa87.qustody.sig.bin"
+);

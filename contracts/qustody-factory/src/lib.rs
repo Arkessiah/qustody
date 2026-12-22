@@ -53,8 +53,12 @@ pub struct QustodyFactory;
 impl QustodyFactory {
     /// `account_wasm` is the hash of an already uploaded qustody-account Wasm.
     pub fn __constructor(env: Env, account_wasm: BytesN<32>) {
-        env.storage().instance().set(&DataKey::AccountWasm, &account_wasm);
-        env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.storage()
+            .instance()
+            .set(&DataKey::AccountWasm, &account_wasm);
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
     }
 
     /// The account code this factory deploys.
@@ -64,7 +68,9 @@ impl QustodyFactory {
 
     /// The address `deploy(key)` gives, whether or not it is deployed yet.
     pub fn address_of(env: Env, key: PqKey) -> Address {
-        env.deployer().with_current_contract(salt(&env, &key)).deployed_address()
+        env.deployer()
+            .with_current_contract(salt(&env, &key))
+            .deployed_address()
     }
 
     /// Deploy the custody account for `key`. Fails if it already exists; the wallet treats
@@ -78,9 +84,15 @@ impl QustodyFactory {
             .deployer()
             .with_current_contract(salt(&env, &key))
             .deploy_contract(ContractExecutable::Wasm(wasm_hash(&env)), (key,));
-        AccountDeployed { account: account.clone(), level }.publish(&env);
+        AccountDeployed {
+            account: account.clone(),
+            level,
+        }
+        .publish(&env);
         // Each deployment keeps the factory alive, so it does not archive while in use.
-        env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
         account
     }
 }

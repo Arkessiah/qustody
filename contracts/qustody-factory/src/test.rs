@@ -7,7 +7,8 @@ use super::*;
 use qustody_account::{PqKey as AccountKey, PqSignature, QustodyAccountClient};
 use soroban_sdk::{testutils::Events as _, vec, Event as _, IntoVal};
 
-const ACCOUNT_WASM: &[u8] = include_bytes!("../../../target/wasm32v1-none/release/qustody_account.wasm");
+const ACCOUNT_WASM: &[u8] =
+    include_bytes!("../../../target/wasm32v1-none/release/qustody_account.wasm");
 const PAYLOAD: &[u8] = include_bytes!("../../qustody-account/test-vectors/payload.bin");
 const PK65_A: &[u8] = include_bytes!("../../qustody-account/test-vectors/mldsa65.a.pk.bin");
 const SIG65_A: &[u8] = include_bytes!("../../qustody-account/test-vectors/mldsa65.a.sig.bin");
@@ -108,5 +109,8 @@ fn deploy_emits_the_account_and_level() {
 fn remembers_the_account_code() {
     let env = Env::default();
     let factory = setup(&env);
-    assert_eq!(factory.account_wasm(), env.deployer().upload_contract_wasm(ACCOUNT_WASM));
+    assert_eq!(
+        factory.account_wasm(),
+        env.deployer().upload_contract_wasm(ACCOUNT_WASM)
+    );
 }
