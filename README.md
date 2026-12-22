@@ -86,6 +86,8 @@ flowchart LR
 
 ## On testnet
 
+Testnet is reset from time to time, which erases its history. Copies of every transaction linked below, as Horizon returned them (signed envelope and result), are kept in [`evidence/testnet/`](evidence/testnet/index.json).
+
 Current version (account Wasm `835bd5bde4b3b8d2fc1aa5f8a611d100a09b2cfc0c119e40caaf0e8e8e6a94fd`), measured on 2026-12-21 and 22:
 
 | What | Where |

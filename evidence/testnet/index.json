@@ -1,0 +1,91 @@
+{
+ "network": "Stellar testnet (Test SDF Network ; September 2015)",
+ "source": "Horizon https://horizon-testnet.stellar.org/transactions/<hash>, fetched 2026-12-23",
+ "note": "Copies of the transactions this README and the site link to, kept so they stay checkable if testnet is reset. Each file holds the signed envelope and result as Horizon returned them.",
+ "transactions": [
+  {
+   "hash": "c14232fe62352367e22bc29e2b303d8f1462f596136061e96459b1fa2d874715",
+   "ledger": 6349198,
+   "created_at": "2026-12-20T12:27:26Z",
+   "successful": true,
+   "fee_charged": "10305"
+  },
+  {
+   "hash": "6a3dec7e4e5996be46340c8adae12b5557c6a49dab26619e1b4322fb0fa1adde",
+   "ledger": 6349199,
+   "created_at": "2026-12-20T12:27:31Z",
+   "successful": true,
+   "fee_charged": "13963"
+  },
+  {
+   "hash": "5b72b7a25fe1b6259630bb6de19f1c4d05b35bad20887bcd9d1f7bd71bbe3bf4",
+   "ledger": 6349200,
+   "created_at": "2026-12-20T12:27:36Z",
+   "successful": true,
+   "fee_charged": "18745"
+  },
+  {
+   "hash": "2d91db7d20af07615fede142494818ce0048d117bac8e4e40b2dc0c0e9db6ce3",
+   "ledger": 6370933,
+   "created_at": "2026-12-21T18:38:42Z",
+   "successful": true,
+   "fee_charged": "16322"
+  },
+  {
+   "hash": "5c8580ffde4d24e16864dfb404bf42b8959becf203b4173f34454bf2fd865d8d",
+   "ledger": 6370942,
+   "created_at": "2026-12-21T18:39:27Z",
+   "successful": true,
+   "fee_charged": "2618252"
+  },
+  {
+   "hash": "ec720feaacbf67eb99394da3b441f95f7d6fb49eea252040072ae3742307d81b",
+   "ledger": 6370948,
+   "created_at": "2026-12-21T18:39:57Z",
+   "successful": true,
+   "fee_charged": "20021"
+  },
+  {
+   "hash": "0bc6d49d5083472d272645a67d85196fe96ed675e771661b10ab5a92ea69b74b",
+   "ledger": 6371224,
+   "created_at": "2026-12-21T19:02:57Z",
+   "successful": true,
+   "fee_charged": "32322799"
+  },
+  {
+   "hash": "661d77bef31c06ce4fd9e26f35f3ae8c50a527ea015e10ac1c35a54863bb3e0f",
+   "ledger": 6371226,
+   "created_at": "2026-12-21T19:03:07Z",
+   "successful": true,
+   "fee_charged": "17783"
+  },
+  {
+   "hash": "4d393a11b8c54ee2e8e4c1c4ab649f34bba53e298512f41427a705b92bd3f384",
+   "ledger": 6371743,
+   "created_at": "2026-12-21T19:46:12Z",
+   "successful": true,
+   "fee_charged": "19924"
+  },
+  {
+   "hash": "f5c730215918892b3c24e742de657b4aff0cd473d799a356360c4de13bd8e3a4",
+   "ledger": 6371744,
+   "created_at": "2026-12-21T19:46:17Z",
+   "successful": false,
+   "fee_charged": "17854"
+  },
+  {
+   "hash": "d2c962b30f9dfc03c8ebf3815080b220fdc6d3e95211f2fdcb0a5db26ae99a20",
+   "ledger": 6371749,
+   "created_at": "2026-12-21T19:46:42Z",
+   "successful": true,
+   "fee_charged": "16325"
+  },
+  {
+   "hash": "034a05db03fe4aa43878c7f3484687e6bbabfa731144e48683e57389a886a5f7",
+   "ledger": 6371751,
+   "created_at": "2026-12-21T19:46:52Z",
+   "successful": false,
+   "fee_charged": "17854"
+  }
+ ]
+}
