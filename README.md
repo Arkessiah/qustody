@@ -2,17 +2,54 @@
 
 [![ci](https://github.com/Arkessiah/qustody/actions/workflows/ci.yml/badge.svg)](https://github.com/Arkessiah/qustody/actions/workflows/ci.yml)
 
-Post-quantum custody accounts for tokenized assets on Stellar.
+**Post-quantum custody accounts on Stellar, with limited keys for AI agents.**
 
-Every Stellar `G…` address is an Ed25519 public key, so the key behind every classic account is already public. A quantum computer able to run Shor's algorithm could derive the private key from it and move the funds. Qustody is a Soroban smart account whose only authority is an **ML-DSA** key (FIPS 204, lattice-based), verified on-chain with the native host functions added in Protocol 30 (CAP-87). A web wallet creates these accounts, sends XLM and USDC from them, rotates their key, and shows every step of each signature.
+Made by **[Arkessiah](https://github.com/Arkessiah)** for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit) (December 2026).
 
-The ML-DSA verification itself is Stellar's: it is the first stage of Stellar's public [Quantum Preparedness Plan](https://stellar.org/quantum-readiness), live on mainnet since Protocol 30. Qustody builds on it. What it adds is the account and wallet around that key and, above all, the keys for AI agents below.
+**Status: working on Stellar testnet. Not audited; not for mainnet funds.** This README says exactly what is finished and what is not.
+
+## Links
+
+| | |
+|---|---|
+| Website (English and Spanish) | https://qustody-site.vercel.app |
+| Wallet, on testnet | https://qustody-site.vercel.app/app |
+| Demo video | *link added on submission day* |
+| Code | this repository (contracts, wallet, agent, scripts) and [qustody-site](https://github.com/Arkessiah/qustody-site) (website, hosted wallet, relay, paid API, self-healing) |
+| Paid APIs for agents (x402) | [`/api/paid/pq-brief`](https://qustody-site.vercel.app/api/paid/pq-brief) (0.05 USDC) and [`/api/paid/pq-report`](https://qustody-site.vercel.app/api/paid/pq-report) (1 USDC) |
+| Live testnet status | [`/api/heal`](https://qustody-site.vercel.app/api/heal) |
+| Factory on testnet | [`CCZ5AZSLQY2ZH47MWBAH3JLFRUFVPYJX5YPSQEEXLEBAIY5QCYJ3GMPI`](https://stellar.expert/explorer/testnet/contract/CCZ5AZSLQY2ZH47MWBAH3JLFRUFVPYJX5YPSQEEXLEBAIY5QCYJ3GMPI) |
+| Demo account on testnet | [`CCQKIVIZ76U2GE55K5ESJ227VSRR5CFZIR4EGRXCBX22NDRWEXAF4YFR`](https://stellar.expert/explorer/testnet/contract/CCQKIVIZ76U2GE55K5ESJ227VSRR5CFZIR4EGRXCBX22NDRWEXAF4YFR) |
+
+## Hackathon requirements
+
+| Requirement | Where |
+|---|---|
+| Public repository with all the code | this repository and [qustody-site](https://github.com/Arkessiah/qustody-site), Apache-2.0 |
+| What it does and who it is for | [What it does](#what-it-does), [Who it is for](#who-it-is-for) |
+| How to run: setup, environment variables (no secrets), one command | [How to run](#how-to-run): `./demo.sh` |
+| Runs on Stellar, with contract IDs and transaction hashes | [Links](#links), [On testnet](#on-testnet), archived in [`evidence/testnet/`](evidence/testnet/index.json) |
+| Honest about what is unfinished or simulated | [Not done](#not-done) and [Security review](#security-review); nothing is simulated: every figure comes from a testnet transaction |
+| Demo video | [Links](#links) |
+
+## What it does
+
+Every Stellar `G…` address is an Ed25519 public key, so the key behind every classic account is already public. A quantum computer able to run Shor's algorithm could derive the private key from it and move the funds. Funds that sit for years are the most exposed, and moving them later means signing with the very key under attack.
+
+Qustody is a Soroban smart account whose only authority is an **ML-DSA** key (FIPS 204, lattice-based), verified on-chain with the native host functions added in Protocol 30 (CAP-87). A web wallet creates these accounts, sends XLM and USDC from them, rotates their key, and shows every step of each signature with the real data it produced.
 
 The account can also hand an **AI agent its own post-quantum key with limits the account enforces itself**: one asset, a cap per payment, a budget per period, optional recipients and an expiry. The agent pays APIs over **x402** through an **MCP server**, never sees the main key, and cannot change its own limits. The owner revokes it from the wallet in one signature.
 
-**Status: working on Stellar testnet (Stellar Hacks: Full Orbit, December 2026). Not audited; not for mainnet funds.** This README says exactly what is finished and what is not.
+## Who it is for
 
-**Live on testnet: https://qustody-site.vercel.app** (wallet at [`/app`](https://qustody-site.vercel.app/app)).
+- **Custodians**: client assets held for years under keys that would outlive any migration window. A Qustody account has nothing classical to steal.
+- **Issuers of tokenized assets**: treasury and reserve accounts behind bonds, funds or stablecoins, where a stolen key is a market event.
+- **Teams running AI agents**: agents that buy data, compute or API calls need spending power without holding the treasury key. A session key gives them a budget the account enforces.
+- **Long-term treasuries**: foundations, DAOs and companies that keep reserves untouched for long periods.
+
+## What Stellar provides, and what Qustody adds
+
+Verifying ML-DSA signatures on-chain is Stellar's own work: it is the first stage of Stellar's public [Quantum Preparedness Plan](https://stellar.org/quantum-readiness), live on mainnet since Protocol 30, with post-quantum signers for every account planned for 2027. Qustody builds on it. What it adds is a custody account where ML-DSA is the only authority, a wallet that shows each signature as it happens, contracts that restore themselves after a testnet reset and, above all, **keys for AI agents** with limits enforced on-chain.
 
 ## How to run
 
@@ -20,9 +57,19 @@ The account can also hand an **AI agent its own post-quantum key with limits the
 ./demo.sh        # then open http://localhost:5181
 ```
 
-It builds the contracts, runs the 67 contract tests, builds the wallet and serves it. If there is no OpenZeppelin Channels key yet (the relayer that pays testnet fees) it requests a free one from `https://channels.openzeppelin.com/testnet/gen` and stores it in `~/.config/qustody/channels-testnet.key` (mode 0600).
+It builds the contracts, runs the 67 contract tests, makes sure Qustody's contracts are live on testnet (asking the site to restore them if testnet was reset), builds the wallet and serves it. If there is no OpenZeppelin Channels key yet (the relayer that pays testnet fees) it requests a free one from `https://channels.openzeppelin.com/testnet/gen` and stores it in `~/.config/qustody/channels-testnet.key` (mode 0600).
 
 Requirements: Rust with the `wasm32v1-none` target, Stellar CLI 30.x, Node 22.12 or later, pnpm.
+
+**What runs where.** Nothing else needs starting to try the whole project:
+
+| Piece | How to use it |
+|---|---|
+| Wallet | `./demo.sh` serves it at http://localhost:5181, or use the hosted one at https://qustody-site.vercel.app/app |
+| Contracts | already on testnet; `./demo.sh` builds and tests them from source and checks the deployed ones are live |
+| Paid APIs and relay | hosted on the website; the local wallet uses Channels directly |
+| AI agent (MCP server) | `cd agent && pnpm install`, then add `node agent/src/mcp.mjs` to any MCP client with the configuration the wallet prints when it creates an agent key (step 8 below) |
+| Terminal scripts | [Command-line scripts](#command-line-scripts) |
 
 | Environment variable | Default | Purpose |
 |---|---|---|
@@ -30,6 +77,9 @@ Requirements: Rust with the `wasm32v1-none` target, Stellar CLI 30.x, Node 22.12
 | `QUSTODY_SEED_FILE` | `~/.config/qustody/testnet-mldsa.seed` | ML-DSA seed used by the command-line scripts in `client/` |
 | `QUSTODY_FEE_PAYER_SECRET` | none | Classic account that pays fees when a script runs with `--relay self` |
 | `QUSTODY_ACCOUNT`, `QUSTODY_SESSION_ID`, `QUSTODY_SESSION_SEED_FILE` | none, none, `~/.config/qustody/agent-session.seed` | The agent's account, session id and session key, for the MCP server in `agent/` |
+| `VITE_FACTORY_ID` | the factory above | Points a local wallet build at another factory |
+
+This was checked as a judge would: a fresh clone from GitHub, no keys on the machine, `./demo.sh`, the wallet in Chromium and WebKit, and an account created on testnet from that clone.
 
 ### Walkthrough for judges
 
@@ -59,6 +109,7 @@ flowchart LR
   subgraph Server
     R[Relay proxy<br/>adds the Channels API key]
     P[Paid API<br/>x402, 0.05 USDC]
+    H[Heal<br/>restores contracts after a reset]
   end
   subgraph Stellar testnet
     F[qustody-factory]
@@ -72,6 +123,7 @@ flowchart LR
   M -- "HTTP 402, then signed payment" --> P --> X --> T
   T -- "require_auth(account)" --> A
   F -- "deploys, salt = sha256(key)" --> A
+  W -- "on load" --> H -- "fixed salt" --> F
 ```
 
 - **`contracts/qustody-account`**: the custody account.
@@ -80,20 +132,31 @@ flowchart LR
 - **`contracts/qustody-factory`**: deploys accounts. The factory is the deployer and authorizes its own deployments, so no Ed25519 key signs anything for an account to exist. The salt is the SHA-256 of the key's XDR, so the address follows from the key: the wallet knows it before deploying and can receive funds there first.
 - **`wallet/`**: Vite, React and TypeScript, in English and Spanish. The ML-DSA seed is encrypted with the user's password (PBKDF2-SHA256, 600,000 iterations, AES-256-GCM) and stays in that browser: coming back asks only for the password. The guided tour and the hover help are plain React components, with no extra dependency. The *Agents* tab creates and revokes session keys; the limits are shown in plain words and approved before the main key signs. An agent's key is shown once and never stored by the wallet.
 - **`agent/`**: the agent side. `mcp.mjs` is an MCP server with `account_status` and `pay_api(url, max_usdc)`; it loads only the session key, pays x402 resources with the stock `@x402/stellar` client and a Qustody signer, and refuses locally to pay more than asked or than the session has left. `admin.mjs` manages sessions from a terminal.
-- **Relay and paid API** (in the site repository): the relay adds the Channels key server-side and only forwards deployments through the factory, XLM and USDC transfers, and an account's own calls (rotate, add or revoke a session) when the contract runs the Qustody account Wasm; if Channels cannot take a transaction, a fallback testnet account pays. The paid API is an x402 resource built on `@x402/core` and `@x402/stellar`.
+- **Relay, paid API and heal** (in the site repository): the relay adds the Channels key server-side and only forwards deployments through the factory, XLM and USDC transfers, and an account's own calls (rotate, add or revoke a session) when the contract runs the Qustody account Wasm; if Channels cannot take a transaction, a fallback testnet account pays. The paid API is an x402 resource built on `@x402/core` and `@x402/stellar`. Heal is described in the next section.
 - **`client/`**: Node scripts for the same flows from a terminal, and the generators of the test vectors.
 - **`contracts/mldsa-probe`**: the day-0 check that Soroban verifies ML-DSA signatures made off-chain.
 
+## Testnet resets: contracts that restore themselves
+
+Testnet is reset a few times a year, which deletes every contract on it. Qustody brings its own back without anyone, judges included, having to do anything.
+
+- **Same addresses after a reset.** A contract address depends only on who deploys it, a salt and the network. The factory is deployed by the site's relayer account with the fixed salt `sha256("qustody/factory/v3")`, so it always lands at `CCZ5…3GMPI`. Account addresses follow from the factory and the key, so every account can be redeployed at its old address too.
+- **What it checks.** [`/api/heal`](https://qustody-site.vercel.app/api/heal) ([`lib/heal.ts`](https://github.com/Arkessiah/qustody-site/blob/main/lib/heal.ts)) reads the ledger: the deployer account, the XLM contract, the account and factory Wasm, the factory instance (it must run our factory code with our account code inside), the paid API's account and the USDC contract.
+- **What it does.** `GET` returns that state. `POST` does the next missing step: funding accounts through friendbot, uploading the two Wasm (embedded in the site and checked against their SHA-256 before upload), deploying the factory with its constructor, or creating a Stellar Asset Contract. It acts only on a successful RPC answer, never on an RPC error; it takes no input; two callers at once are harmless.
+- **Who triggers it.** The hosted wallet on load, which shows a notice with each step while it restores; a daily Vercel cron ([`/api/heal/cron`](https://github.com/Arkessiah/qustody-site/blob/main/app/api/heal/cron/route.ts)); and `./demo.sh` before it builds. The website shows the live state under its proof table.
+- **How it was tested.** By pointing it at a fresh deployer and a new salt, so the factory did not exist: it funded the deployer, deployed the factory at the predicted address ([`c578fb49…`](https://stellar.expert/explorer/testnet/tx/c578fb49bc53f49e52d93f648060a4605eb0e5d512b8b88ce3f9723afed91e27)), handled two concurrent calls, did nothing on the next call, and an account created through that factory sent a transfer ([`96a8a6a5…`](https://stellar.expert/explorer/testnet/tx/96a8a6a5803c8f3ac7b723073ff0d5d3d9afed38ddf780f0cb02fb3b59bb362b)). The wallet's notice was checked in a browser against the same setup. The production factory itself was deployed by the same code ([`790aebbb…`](https://stellar.expert/explorer/testnet/tx/790aebbb80350a46f49ee3541d04cfc3ad364d7ac02c4166d6871b3f66ada2d2)). A real reset cannot be triggered, so it has not been tested against one.
+- **What it cannot restore.** Balances and agent keys: they belong to each account's owner, who reactivates the account at the same address and sets them up again. The paid API account's USDC trustline, which needs that account's own key. USDC itself, which depends on Circle recreating its issuer. OpenZeppelin Channels and the x402 facilitator, which are external services. The transactions this README links to are archived in [`evidence/testnet/`](evidence/testnet/index.json).
+
 ## On testnet
 
-Testnet is reset from time to time, which erases its history. Copies of every transaction linked below, as Horizon returned them (signed envelope and result), are kept in [`evidence/testnet/`](evidence/testnet/index.json).
+Copies of every transaction linked below, as Horizon returned them (signed envelope and result), are kept in [`evidence/testnet/`](evidence/testnet/index.json), so they stay checkable after a reset.
 
-Current version (account Wasm `835bd5bde4b3b8d2fc1aa5f8a611d100a09b2cfc0c119e40caaf0e8e8e6a94fd`), measured on 2026-12-21 and 22:
+The current factory and demo account are the ones in [Links](#links): the factory was deployed on 2026-12-23 ([`790aebbb…`](https://stellar.expert/explorer/testnet/tx/790aebbb80350a46f49ee3541d04cfc3ad364d7ac02c4166d6871b3f66ada2d2)) and the demo account through it ([`405fb4dd…`](https://stellar.expert/explorer/testnet/tx/405fb4ddf02b06b9bf3d9f71a8ee2000259eddc892baaded7fe09278b78f3065)). The measurements below were made on 2026-12-21 and 22 with the same account Wasm (`835bd5bde4b3b8d2fc1aa5f8a611d100a09b2cfc0c119e40caaf0e8e8e6a94fd`) through the previous factory, which had a random salt:
 
 | What | Where |
 |---|---|
-| Factory | [`CDKDIO5YNHAPAFE5JOJLEDZ26GYZLC2QXPBLD6YH3ZBCZSNXDVUZR5R5`](https://stellar.expert/explorer/testnet/contract/CDKDIO5YNHAPAFE5JOJLEDZ26GYZLC2QXPBLD6YH3ZBCZSNXDVUZR5R5) |
-| Demo account (ML-DSA-65), created through the factory | [`CCXSIC46HCGTOVFHTBZUJ6S76GDPRKAN6ZBFXU3QRLB3VH5UEXD6XVVG`](https://stellar.expert/explorer/testnet/contract/CCXSIC46HCGTOVFHTBZUJ6S76GDPRKAN6ZBFXU3QRLB3VH5UEXD6XVVG) |
+| Factory used for these measurements | [`CDKDIO5YNHAPAFE5JOJLEDZ26GYZLC2QXPBLD6YH3ZBCZSNXDVUZR5R5`](https://stellar.expert/explorer/testnet/contract/CDKDIO5YNHAPAFE5JOJLEDZ26GYZLC2QXPBLD6YH3ZBCZSNXDVUZR5R5) |
+| Demo account (ML-DSA-65), created through it | [`CCXSIC46HCGTOVFHTBZUJ6S76GDPRKAN6ZBFXU3QRLB3VH5UEXD6XVVG`](https://stellar.expert/explorer/testnet/contract/CCXSIC46HCGTOVFHTBZUJ6S76GDPRKAN6ZBFXU3QRLB3VH5UEXD6XVVG) |
 | XLM transfer signed by the main key: 3,670,655 instructions declared, 17,783 stroops (0.0018 XLM) charged | [`661d77be…`](https://stellar.expert/explorer/testnet/tx/661d77bef31c06ce4fd9e26f35f3ae8c50a527ea015e10ac1c35a54863bb3e0f) |
 | Account created by the factory through Channels: 32,322,799 stroops (3.23 XLM), mostly storage for the key and 120 days of rent | [`0bc6d49d…`](https://stellar.expert/explorer/testnet/tx/0bc6d49d5083472d272645a67d85196fe96ed675e771661b10ab5a92ea69b74b) |
 | Agent session added from the wallet (0.5 USDC per payment, 2 USDC per day, one recipient, 7 days) | [`5c8580ff…`](https://stellar.expert/explorer/testnet/tx/5c8580ffde4d24e16864dfb404bf42b8959becf203b4173f34454bf2fd865d8d) |
@@ -115,9 +178,17 @@ Whoever submits a transaction (a classic account, a relayer or an x402 facilitat
 
 The first account deployed after a new account Wasm is uploaded costs much more on testnet (about 75 XLM for v2): extending the account's TTL also extends its code entry, which starts at the testnet's minimum TTL. Later accounts find the code already extended. On mainnet the minimum persistent TTL is about 120 days, so this surcharge should not appear (inferred from the network settings, not measured).
 
+## Tests and CI
+
+- **Contracts: 67 tests** (`cargo test`): the ML-DSA probe against vectors at all three levels; the account's main-key path, rotation, upgrade guard and every session-scope rule (caps, budgets and windows, recipients, expiry, revocation, refusing any call to the account itself, replay across sessions and accounts); the factory's address derivation and deployment.
+- **Wallet: 15 tests** (`pnpm test` in `wallet/`): amounts, the encrypted vault and the messages shown for each error.
+- **CI** on every push ([workflow](.github/workflows/ci.yml)): `cargo fmt --check`, the contract build, the 67 tests and `cargo clippy -D warnings`; the wallet's tests and build; and a check that the agent and client modules install from their lockfiles and parse. Actions are pinned by commit and the workflow only reads the repository.
+- **End to end on testnet**: the walkthrough above in Chromium and WebKit, the MCP agent paying the live API, the on-ledger refusals and the self-healing path, each with the transactions linked in this README.
+- **Reproducible build**: `stellar contract build` from this repository produces the account Wasm `835bd5bd…94fd` and the factory Wasm `b73f70ba…19b1` that run on testnet, so the code here is the code that runs.
+
 ## Security review
 
-Two independent reviews of the contracts ran during the hackathon, on 2026-12-21.
+Two independent reviews of the contracts ran during the hackathon, on 2026-12-21, and a third pass on the whole repository on 2026-12-23.
 
 **Version 2** (main key only). Findings and changes:
 - **Fixed: a signature for one account was valid on another account holding the same key.** The classic authorization credential's payload does not include the account address. The account now verifies the payload followed by its own address; `signature_for_one_account_is_rejected_by_another_with_the_same_key` covers it.
@@ -132,11 +203,13 @@ Two independent reviews of the contracts ran during the hackathon, on 2026-12-21
 - Rotating the main key does not revoke sessions: each keeps its own key and limits. After rotating because the old key may be exposed, revoke the sessions too.
 - The address follows from the key the account was created with. After a rotation the new seed alone no longer finds it, so the wallet shows the address next to the new seed: keep both.
 
+**Whole repository** (2026-12-23). The MCP server now requires HTTPS and a positive, finite `max_usdc` before it pays; formatting and lint are enforced in CI.
+
 The session-key tests build the invocation trees by hand and call `__check_auth` directly; the full path with a real ML-DSA signature over a host-computed payload is covered by the testnet runs above, since there is no ML-DSA signer in the Rust test environment.
 
 Open: a single main-key signature can upgrade the account to any uploaded Wasm, and the contract does not check what that code does, so a wrong hash could leave the account unusable. Neither the wallet nor the scripts offer an upgrade. With one main key, a delay or a spending limit on that key could be removed by whoever holds it, so the protection offered is to keep the main key cold and give everyday and agent spending to session keys with limits.
 
-The build is reproducible: `stellar contract build` from this repository produces the account Wasm `835bd5bd…94fd` that the testnet factory deploys, so the code here is the code that runs.
+Server side: the relay forwards only Qustody's own calls and has a per-IP rate limit; secrets (the Channels key and the relayer account) live only in the server's environment; the paid API and the heal endpoint take no secrets from the caller.
 
 Superseded versions remain on testnet but the clients no longer sign for them: v1 (Wasm `b7e9e550…a976`, factory `CBRHYWZG…K673`) and v2 (Wasm `d0cdec38…e781`, factory `CCOEE62U…UX2J`).
 
@@ -147,6 +220,7 @@ Superseded versions remain on testnet but the clients no longer sign for them: v
 - The wallet keeps the seed in the browser, encrypted with a password. No hardware key support yet.
 - Fees are paid by a relayer (or an x402 facilitator), so creating an account depends on a relayer's testnet quota.
 - Session windows are fixed, not sliding (see above).
+- After a testnet reset, balances, agent keys and USDC are not restored (see [Testnet resets](#testnet-resets-contracts-that-restore-themselves)).
 - Exporting the key in a standard format (RFC 9964, JOSE/COSE) is planned, not built.
 
 ## Command-line scripts
@@ -154,7 +228,7 @@ Superseded versions remain on testnet but the clients no longer sign for them: v
 ```sh
 cd client && pnpm install
 node scripts/keygen.mjs --new                       # ML-DSA seed in ~/.config/qustody/ (mode 0600)
-node scripts/create-account.mjs --factory CDKDIO5YNHAPAFE5JOJLEDZ26GYZLC2QXPBLD6YH3ZBCZSNXDVUZR5R5
+node scripts/create-account.mjs --factory CCZ5AZSLQY2ZH47MWBAH3JLFRUFVPYJX5YPSQEEXLEBAIY5QCYJ3GMPI
 node scripts/transfer.mjs --relay channels --account C... --to G... --amount 50000000
 node scripts/transfer.mjs --relay channels --token CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA ...   # USDC
 node scripts/gen-vectors.mjs && node scripts/gen-account-vectors.mjs   # regenerate the test vectors
@@ -180,12 +254,29 @@ Yes. `contracts/mldsa-probe` forwards to `ml_dsa_44_verify`, `ml_dsa_65_verify` 
 | ML-DSA-65 | 1952 B / 3309 B | 3,124,042 | 19,319 stroops | [`6a3dec7e…`](https://stellar.expert/explorer/testnet/tx/6a3dec7e4e5996be46340c8adae12b5557c6a49dab26619e1b4322fb0fa1adde) |
 | ML-DSA-87 | 2592 B / 4627 B | 4,850,431 | 24,526 stroops | [`5b72b7a2…`](https://stellar.expert/explorer/testnet/tx/5b72b7a25fe1b6259630bb6de19f1c4d05b35bad20887bcd9d1f7bd71bbe3bf4) |
 
+## How it was built
+
+Everything here was built during the hackathon, from 2026-12-20 to the deadline; the commit history of both repositories shows each step.
+
+- **Day 0 (20 Dec):** checked that Soroban verifies ML-DSA signatures made off-chain, at all three levels, and measured the cost.
+- **21 Dec:** the custody account, the factory, the wallet, rotation, USDC, then session keys for agents, the MCP server and the paid x402 API; two security reviews, with their fixes; the first version of the website.
+- **22 Dec:** the website in English and Spanish, wallet polish (guided tour, progress bar, full address with copy), and the demo video.
+- **23 Dec:** contracts that restore themselves after a testnet reset, a clean-clone test, a review of the whole repository, CI hardening and the archived evidence.
+
+**The parts:** Soroban contracts in Rust (`contracts/`); the wallet in React and TypeScript (`wallet/`); the agent side, an MCP server that pays over x402 (`agent/`); terminal scripts (`client/`); and the website on Next.js and Vercel, which hosts the wallet, the relay, the paid API and the self-healing endpoint ([qustody-site](https://github.com/Arkessiah/qustody-site)).
+
+**The demo video** was made in code as well. The scenes are HTML and GSAP animations rendered to video with HyperFrames, around screen recordings of the real wallet on testnet captured with Playwright. The soundtrack was composed as a MIDI score written in code (key, tempo, chords and arrangement per section, aligned to the scenes) and rendered with FluidSynth and a free SoundFont; no generative music model was used. The narration is synthesized speech (Kokoro text-to-speech), and every on-screen element and caption is timed to the word it illustrates. The final mix is normalized to −14 LUFS and the cut was checked frame by frame for jumps.
+
 ## Standards
 
 - FIPS 204, ML-DSA (NIST).
 - CAP-87, ML-DSA verification host functions (Stellar Protocol 30).
 - Stellar's Quantum Preparedness Plan: https://stellar.org/quantum-readiness
 - RFC 9964, ML-DSA for JOSE and COSE (planned key export).
+
+## About the author
+
+**Antonio Maroto ([Arkessiah](https://github.com/Arkessiah))**, CTO of [Avocate](https://avocate.io). Qustody is his original idea, conceived and built for Stellar Hacks: Full Orbit.
 
 ## License
 
