@@ -13,6 +13,7 @@ export interface StageCopy {
 interface Copy {
   network: string;
   ledger: string;
+  heal: { restoring: string; step: string; restored: string; failed: string; steps: Record<string, string> };
   kicker: string;
   headline: string;
   rosetteCaption: string;
@@ -181,6 +182,21 @@ interface Copy {
 const en: Copy = {
   network: 'testnet',
   ledger: 'ledger',
+  heal: {
+    restoring: 'Testnet was reset: redeploying Qustody\'s contracts at their usual addresses.',
+    step: 'Now:',
+    restored: 'Testnet contracts restored automatically. You can use the wallet.',
+    failed: 'Testnet contracts could not be restored yet. Try again in a minute.',
+    steps: {
+      'fund-deployer': 'funding the deployer account',
+      'xlm-contract': 'creating the XLM contract',
+      'upload-account': 'uploading the account code',
+      'upload-factory': 'uploading the factory code',
+      'deploy-factory': 'deploying the factory',
+      'fund-seller': 'funding the paid API account',
+      'usdc-contract': 'creating the USDC contract',
+    },
+  },
   kicker: 'Post-quantum custody · Stellar',
   headline: 'Funds only a lattice key can move.',
   rosetteCaption: "Drawn from this account's 1,952-byte ML-DSA-65 public key. No two accounts share a rosette.",
@@ -452,6 +468,21 @@ const en: Copy = {
 const es: Copy = {
   network: 'testnet',
   ledger: 'ledger',
+  heal: {
+    restoring: 'Testnet se ha reiniciado: volviendo a desplegar los contratos de Qustody en sus direcciones de siempre.',
+    step: 'Ahora:',
+    restored: 'Contratos de testnet restaurados automáticamente. Ya puedes usar la wallet.',
+    failed: 'Todavía no se han podido restaurar los contratos de testnet. Vuelve a intentarlo en un minuto.',
+    steps: {
+      'fund-deployer': 'dando fondos a la cuenta de despliegue',
+      'xlm-contract': 'creando el contrato de XLM',
+      'upload-account': 'subiendo el código de la cuenta',
+      'upload-factory': 'subiendo el código de la factoría',
+      'deploy-factory': 'desplegando la factoría',
+      'fund-seller': 'dando fondos a la cuenta de la API de pago',
+      'usdc-contract': 'creando el contrato de USDC',
+    },
+  },
   kicker: 'Custodia poscuántica · Stellar',
   headline: 'Fondos que solo mueve una clave de retículos.',
   rosetteCaption: 'Dibujada a partir de la clave pública ML-DSA-65 de esta cuenta, de 1952 bytes. No hay dos cuentas con la misma roseta.',

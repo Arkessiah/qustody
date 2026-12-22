@@ -10,8 +10,15 @@ export const EXPLORER = 'https://stellar.expert/explorer/testnet';
  */
 export const RELAY_PATH = import.meta.env.VITE_RELAY_PATH ?? '/relay';
 
-/** qustody-factory on testnet, deploying account Wasm 835bd5bd…94fd (v3, session keys). */
-export const FACTORY_ID = 'CDKDIO5YNHAPAFE5JOJLEDZ26GYZLC2QXPBLD6YH3ZBCZSNXDVUZR5R5';
+/**
+ * qustody-factory on testnet, deploying account Wasm 835bd5bd…94fd (v3, session keys). It is
+ * deployed by the relayer account with a fixed salt, so after a testnet reset the site's
+ * /api/heal redeploys it at this same address (see qustody-site/lib/heal.ts).
+ * VITE_FACTORY_ID points a local build at another factory.
+ */
+export const FACTORY_ID = import.meta.env.VITE_FACTORY_ID ?? 'CCZ5AZSLQY2ZH47MWBAH3JLFRUFVPYJX5YPSQEEXLEBAIY5QCYJ3GMPI';
+/** The site's contract-restoring endpoint; empty in a local build, which has none. */
+export const HEAL_PATH: string = import.meta.env.VITE_HEAL_PATH ?? '';
 export const XLM_SAC = Asset.native().contractId(NETWORK_PASSPHRASE);
 /** Circle's testnet USDC (issuer GBBD47IF…LFLA5) through its Stellar Asset Contract. */
 export const USDC_SAC = 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA';

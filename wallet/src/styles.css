@@ -179,6 +179,25 @@ a {
   user-select: none;
 }
 
+/* ---- Testnet reset notice (components/HealBanner.tsx) -------------------------------- */
+.heal-banner {
+  padding: 10px var(--gutter);
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper-2);
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+.heal-banner .mono {
+  font-family: var(--mono);
+  color: var(--intaglio-ink);
+}
+.heal-banner.restored strong {
+  color: var(--pass);
+}
+.heal-banner.failed strong {
+  color: var(--fail);
+}
+
 /* ---- Hero: account + rosette ------------------------------------------------------- */
 .hero {
   display: grid;

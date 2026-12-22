@@ -33,6 +33,17 @@ if [ ! -s "$key_file" ]; then
   echo "saved to $key_file"
 fi
 
+# After a testnet reset the factory is gone. The site redeploys it at the same address
+# (qustody-site/lib/heal.ts); ask it to, so the wallet below finds it. Never fatal.
+say "Checking Qustody's contracts on testnet"
+heal=https://qustody-site.vercel.app/api/heal
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  state=$(curl -fsS "$heal" 2>/dev/null) || { echo "could not reach $heal; continuing"; break; }
+  case "$state" in *'"ready":true'*) echo "factory is live"; break ;; esac
+  echo "testnet looks reset: restoring one step"
+  curl -fsS -X POST "$heal" >/dev/null 2>&1 || sleep 3
+done
+
 say "Building the wallet"
 cd wallet
 pnpm install --frozen-lockfile

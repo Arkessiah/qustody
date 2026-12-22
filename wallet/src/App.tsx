@@ -3,6 +3,7 @@ import { Agents } from './components/Agents';
 import { Backup, CreateWallet, Unlock } from './components/Onboarding';
 import { Process, type ProcessData } from './components/Process';
 import { Journey } from './components/Journey';
+import { HealBanner } from './components/HealBanner';
 import { Logo } from './components/Logo';
 import { Rosette, type RosetteActivity } from './components/Rosette';
 import { Tips } from './components/Tips';
@@ -388,6 +389,7 @@ export function App() {
       <div className="microprint" aria-hidden="true">
         {MICROPRINT}
       </div>
+      <HealBanner t={t.heal} />
       {journey}
     </>
   );
