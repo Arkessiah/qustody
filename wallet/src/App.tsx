@@ -46,6 +46,9 @@ const SAMPLE_PATTERN = Uint8Array.from({ length: 72 }, (_, i) => (i * 97 + 41) %
 const MICROPRINT = 'QUSTODY · ML-DSA-65 · FIPS 204 · CAP-87 · '.repeat(12);
 
 function initialLang(): Lang {
+  // The website links here with ?lang= so the wallet opens in the language the visitor was reading.
+  const asked = new URLSearchParams(location.search).get('lang');
+  if (asked === 'en' || asked === 'es') return asked;
   const saved = localStorage.getItem('qustody.lang');
   if (saved === 'en' || saved === 'es') return saved;
   return navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en';
