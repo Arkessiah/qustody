@@ -59,7 +59,7 @@ Verifying ML-DSA signatures on-chain is Stellar's own work: it is the first stag
 
 It builds the contracts, runs the 67 contract tests, makes sure Qustody's contracts are live on testnet (asking the site to restore them if testnet was reset), builds the wallet and serves it. If there is no OpenZeppelin Channels key yet (the relayer that pays testnet fees) it requests a free one from `https://channels.openzeppelin.com/testnet/gen` and stores it in `~/.config/qustody/channels-testnet.key` (mode 0600).
 
-Requirements: Rust with the `wasm32v1-none` target, Stellar CLI 30.x, Node 22.12 or later, pnpm.
+Requirements: Rust (rustup installs the pinned 1.100.1 and the `wasm32v1-none` target from `rust-toolchain.toml`), Stellar CLI 30.x (30.0.1 to reproduce the deployed Wasm byte for byte), Node 22.12 or later, pnpm.
 
 **What runs where.** Nothing else needs starting to try the whole project:
 
@@ -181,14 +181,15 @@ The first account deployed after a new account Wasm is uploaded costs much more 
 ## Tests and CI
 
 - **Contracts: 67 tests** (`cargo test`): the ML-DSA probe against vectors at all three levels; the account's main-key path, rotation, upgrade guard and every session-scope rule (caps, budgets and windows, recipients, expiry, revocation, refusing any call to the account itself, replay across sessions and accounts); the factory's address derivation and deployment.
-- **Wallet: 15 tests** (`pnpm test` in `wallet/`): amounts, the encrypted vault and the messages shown for each error.
-- **CI** on every push ([workflow](.github/workflows/ci.yml)): `cargo fmt --check`, the contract build, the 67 tests and `cargo clippy -D warnings`; the wallet's tests and build; and a check that the agent and client modules install from their lockfiles and parse. Actions are pinned by commit and the workflow only reads the repository.
+- **Wallet: 15 tests** (`pnpm test` in `wallet/`): amounts, the encrypted vault, and the authorization and rotation messages, checked against the contract's own signature vectors.
+- **Agent: 7 tests** (`pnpm test` in `agent/`): the signer's main-key and session messages against the same vectors (so the wallet, the agent and the scripts provably sign the bytes `__check_auth` verifies), the session id encoding, and the shape of the signature value the contract decodes.
+- **CI** on every push ([workflow](.github/workflows/ci.yml)): `cargo fmt --check`, the contract build, a byte-for-byte check of the built Wasm against what runs on testnet, the 67 tests and `cargo clippy -D warnings`; the wallet's tests and build; the agent's tests; and a check that the agent and client modules install from their lockfiles and parse. Actions are pinned by commit and the workflow only reads the repository. The website has its own CI ([qustody-site](https://github.com/Arkessiah/qustody-site)).
 - **End to end on testnet**: the walkthrough above in Chromium and WebKit, the MCP agent paying the live API, the on-ledger refusals and the self-healing path, each with the transactions linked in this README.
-- **Reproducible build**: `stellar contract build` from this repository produces the account Wasm `835bd5bd…94fd` and the factory Wasm `b73f70ba…19b1` that run on testnet, so the code here is the code that runs.
+- **Reproducible build**: with the pinned Rust ([`rust-toolchain.toml`](rust-toolchain.toml), 1.100.1) and Stellar CLI 30.0.1, `stellar contract build` produces the account Wasm `835bd5bd…94fd` and the factory Wasm `b73f70ba…19b1` that run on testnet, so the code here is the code that runs. CI checks it against [`contracts/wasm.sha256`](contracts/wasm.sha256) on every push.
 
 ## Security review
 
-Two independent reviews of the contracts ran during the hackathon, on 2026-12-21, and a third pass on the whole repository on 2026-12-23.
+Two independent reviews of the contracts ran during the hackathon, on 2026-12-21, and a third pass on the whole repository on 2026-12-23. How to report a vulnerability: [SECURITY.md](SECURITY.md).
 
 **Version 2** (main key only). Findings and changes:
 - **Fixed: a signature for one account was valid on another account holding the same key.** The classic authorization credential's payload does not include the account address. The account now verifies the payload followed by its own address; `signature_for_one_account_is_rejected_by_another_with_the_same_key` covers it.
