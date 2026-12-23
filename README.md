@@ -26,7 +26,7 @@ Made by **[Arkessiah](https://github.com/Arkessiah)** for [Stellar Hacks: Full O
 | Requirement | Where |
 |---|---|
 | Public repository with all the code | this repository and [qustody-site](https://github.com/Arkessiah/qustody-site), Apache-2.0 |
-| What it does and who it is for | [What it does](#what-it-does), [Who it is for](#who-it-is-for) |
+| What it does and who it is for | [What it does](#what-it-does), [Who it is for](#who-it-is-for), [How it would be used](#how-it-would-be-used-and-what-it-costs) |
 | How to run: setup, environment variables (no secrets), one command | [How to run](#how-to-run): `./demo.sh` |
 | Runs on Stellar, with contract IDs and transaction hashes | [Links](#links), [On testnet](#on-testnet), archived in [`evidence/testnet/`](evidence/testnet/index.json) |
 | Honest about what is unfinished or simulated | [Not done](#not-done) and [Security review](#security-review); nothing is simulated: every figure comes from a testnet transaction |
@@ -46,6 +46,22 @@ The account can also hand an **AI agent its own post-quantum key with limits the
 - **Issuers of tokenized assets**: treasury and reserve accounts behind bonds, funds or stablecoins, where a stolen key is a market event.
 - **Teams running AI agents**: agents that buy data, compute or API calls need spending power without holding the treasury key. A session key gives them a budget the account enforces.
 - **Long-term treasuries**: foundations, DAOs and companies that keep reserves untouched for long periods.
+
+## How it would be used, and what it costs
+
+**Three ways in, with what exists today:**
+- **A custodian or issuer** keeps reserves in a Qustody account whose main key stays cold, and hands day-to-day spending to session keys with limits: one per operations team, desk or hot wallet. Any Stellar asset with a Stellar Asset Contract works: XLM, USDC, tokenized bonds or funds.
+- **A platform that runs AI agents** gives each agent its own session key: a cap per payment, a budget per day, allowed recipients and an expiry, all enforced on-chain. The agent pays APIs over x402 through the MCP server in this repository, and the platform revokes it in one signature. No agent ever holds a treasury key.
+- **A wallet** offers a "post-quantum vault" next to its classic accounts by using the factory and account contracts as they are. The address is known before deployment, so users can receive funds there first.
+
+**What it costs on Stellar** (measured on testnet; mainnet fees should be of the same order, but that is not measured):
+- creating an account: 3.23 XLM, almost all of it storage and 120 days of rent for the 1,952-byte key;
+- a transfer signed with ML-DSA: 0.0018 XLM, using under 1% of a transaction's compute limit;
+- an agent's x402 payment: 0.002 XLM in fees, paid by the facilitator.
+
+**Why now:** Stellar made ML-DSA verification available to smart accounts in Protocol 30 and plans post-quantum signers for every account in 2027. Funds that must stay safe for years can move to a post-quantum account today, and agents that spend money need limits enforced by the account, not by the agent.
+
+**Path to production:** an external audit of the two contracts; support for hardware keys once HSMs ship ML-DSA; a production relayer; then mainnet. The contracts and the agent side are open source (Apache-2.0).
 
 ## What Stellar provides, and what Qustody adds
 
