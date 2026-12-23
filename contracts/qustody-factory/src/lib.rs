@@ -7,7 +7,8 @@
 //!
 //! The account's address is derived from its key: the deployment salt is the SHA-256 of the
 //! key's XDR. A wallet therefore knows the address before deploying, can receive funds there
-//! first, and can find the account again from the ML-DSA seed alone.
+//! first, and can find the account again from the ML-DSA seed alone, as long as the key has
+//! not been rotated (the address stays the one derived from the first key).
 //!
 //! Someone could deploy the account for your key before you do. That is harmless: the
 //! account they create is identical and only your key controls it.
