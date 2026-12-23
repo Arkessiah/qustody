@@ -84,7 +84,7 @@ Requirements: Rust (rustup installs the pinned 1.100.1 and the `wasm32v1-none` t
 | Wallet | `./demo.sh` serves it at http://localhost:5181, or use the hosted one at https://qustody-site.vercel.app/app |
 | Contracts | already on testnet; `./demo.sh` builds and tests them from source and checks the deployed ones are live |
 | Paid APIs and relay | hosted on the website; the local wallet uses Channels directly |
-| AI agent (MCP server) | `cd agent && pnpm install`, then add `node agent/src/mcp.mjs` to any MCP client with the configuration the wallet prints when it creates an agent key (step 8 below) |
+| AI agent (MCP server) | `cd agent && pnpm install && pnpm demo` runs it with a published demo key ([above](#try-the-ai-agent-in-one-command)); or add `node agent/src/mcp.mjs` to any MCP client with the configuration the wallet prints when it creates an agent key (step 8 below) |
 | Terminal scripts | [Command-line scripts](#command-line-scripts) |
 
 | Environment variable | Default | Purpose |
@@ -96,6 +96,21 @@ Requirements: Rust (rustup installs the pinned 1.100.1 and the `wasm32v1-none` t
 | `VITE_FACTORY_ID` | the factory above | Points a local wallet build at another factory |
 
 This was checked as a judge would: a fresh clone from GitHub, no keys on the machine, `./demo.sh`, the wallet in Chromium and WebKit, and an account created on testnet from that clone.
+
+### Try the AI agent in one command
+
+```sh
+cd agent && pnpm install && pnpm demo
+```
+
+No wallet, keys or test funds needed. It runs the MCP server with a session key of the demo account that is **published on purpose** ([`agent/demo/judge-agent.seed`](agent/demo/judge-agent.seed)): the account lets that key move at most 0.10 USDC per payment and 0.25 USDC a day, only to the paid API's account, for 60 days from 2026-12-23. Anyone holding it can do no more, which is the point. The demo:
+
+1. reads the account and the agent's limits;
+2. pays the live x402 API 0.05 USDC, signing with the agent's own ML-DSA key (a real testnet transaction, linked in the output);
+3. is asked to pay 1 USDC and declines: over its cap;
+4. acts as a rogue agent that skips that check and signs a 0.50 USDC payment anyway: the account contract refuses it in `__check_auth` with `Error(Contract, #6)` OutOfScope. This step only simulates, so nothing is sent.
+
+If the day's 0.25 USDC has already been spent, step 2 is refused by the daily budget instead: that is the same limit at work.
 
 ### Walkthrough for judges
 
