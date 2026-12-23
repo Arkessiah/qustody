@@ -28,17 +28,15 @@ import {
   TOKENS,
   type TokenCode,
 } from './config';
+import { explain, mlDsa65ScVal, scopeScVal, type AgentScope } from './encoding';
 import { authMessage, rotationMessage } from './messages';
 import type { MlDsaKey } from './vault';
+
+export { TransferRefused, type AgentScope } from './encoding';
 
 const server = new rpc.Server(RPC_URL);
 
 type Op = ReturnType<typeof Operation.invokeContractFunction>;
-
-/** `PqKey` / `PqSignature` are tuple enums; Soroban encodes them as vec[symbol, bytes]. */
-function mlDsa65ScVal(bytes: Uint8Array): xdr.ScVal {
-  return xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('MlDsa65'), nativeToScVal(bytes)]);
-}
 
 function invoke(contract: string, fn: string, args: xdr.ScVal[], auth: xdr.SorobanAuthorizationEntry[] = []): Op {
   return Operation.invokeContractFunction({ contract, function: fn, args, auth });
@@ -267,28 +265,6 @@ export function rotateKey(opts: { key: MlDsaKey; account: string; newKey: MlDsaK
 
 
 /** What a session key may do, as the user sets it. Amounts in the token's smallest unit. */
-export interface AgentScope {
-  token: TokenCode;
-  recipients: string[];
-  maxPerPayment: bigint;
-  budget: bigint;
-  windowLedgers: number;
-  expiresLedger: number;
-}
-
-/** SessionScope is a struct: a map with its field names in sorted order. */
-function scopeScVal(scope: AgentScope): xdr.ScVal {
-  const entry = (k: string, v: xdr.ScVal) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val: v });
-  return xdr.ScVal.scvMap([
-    entry('budget', nativeToScVal(scope.budget, { type: 'i128' })),
-    entry('expires', xdr.ScVal.scvU32(scope.expiresLedger)),
-    entry('max_per_payment', nativeToScVal(scope.maxPerPayment, { type: 'i128' })),
-    entry('recipients', xdr.ScVal.scvVec(scope.recipients.map((r) => new Address(r).toScVal()))),
-    entry('token', new Address(TOKENS[scope.token]).toScVal()),
-    entry('window', xdr.ScVal.scvU32(scope.windowLedgers)),
-  ]);
-}
-
 /**
  * Give a session key (for an AI agent) a bounded scope. The main key signs; the account
  * itself will refuse anything the session tries outside that scope.
@@ -339,21 +315,6 @@ export async function agentSession(account: string, id: number): Promise<AgentSe
 export async function accountKey(account: string): Promise<Uint8Array> {
   const key = await read<unknown[]>(invoke(account, 'key', []));
   return Uint8Array.from(key[1] as Uint8Array);
-}
-
-/** A transfer the token contract refused for a reason the sender can fix. */
-export class TransferRefused extends Error {
-  constructor(readonly reason: 'balance' | 'trustline') {
-    super(reason);
-  }
-}
-
-// Stellar Asset Contract errors: 10 = BalanceError, 13 = TrustlineMissingError.
-function explain(error: string): Error {
-  const code = error.match(/Error\(Contract, #(\d+)\)/)?.[1];
-  if (code === '10') return new TransferRefused('balance');
-  if (code === '13') return new TransferRefused('trustline');
-  return new Error(error);
 }
 
 function credentialAddress(entry: xdr.SorobanAuthorizationEntry): string | null {
