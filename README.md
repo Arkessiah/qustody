@@ -8,6 +8,9 @@ Made by **[Arkessiah](https://github.com/Arkessiah)** for [Stellar Hacks: Full O
 
 **Status: working on Stellar testnet. Not audited; not for mainnet funds.** This README says exactly what is finished and what is not.
 
+<p align="center"><img src="media/agent-key.gif" width="560" alt="In the wallet: the owner signs an AI agent's limits with the main key, the agent plugs in within those limits, then one signature revokes it and it disconnects."></p>
+<p align="center"><sub>The real wallet on testnet: the owner signs an agent's limits with the main key, the agent plugs in, and one signature revokes it. Full demo: <a href="https://vimeo.com/1257469172">video (2:57)</a>.</sub></p>
+
 ## Links
 
 | | |
