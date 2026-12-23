@@ -1,0 +1,4 @@
+# SHA-256 of the account and factory Wasm running on testnet. `stellar contract build` with
+# rust-toolchain.toml and Stellar CLI 30.0.1 reproduces them; CI checks it on every push.
+835bd5bde4b3b8d2fc1aa5f8a611d100a09b2cfc0c119e40caaf0e8e8e6a94fd  target/wasm32v1-none/release/qustody_account.wasm
+b73f70ba33e40e0bdbdb758480c48dcd73627ea572cfa2157642ed50e49619b1  target/wasm32v1-none/release/qustody_factory.wasm

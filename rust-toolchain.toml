@@ -1,0 +1,8 @@
+# Pinned so the contract Wasm is reproducible: the compiler version is written into each
+# contract's metadata, and CI checks the build against the hashes deployed on testnet
+# (contracts/wasm.sha256).
+[toolchain]
+channel = "1.100.1"
+targets = ["wasm32v1-none"]
+components = ["rustfmt", "clippy"]
+profile = "minimal"
