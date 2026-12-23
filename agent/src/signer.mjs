@@ -8,8 +8,8 @@ import { join } from 'node:path';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { Address, authorizeEntry, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 
-const AUTH_CONTEXT = new TextEncoder().encode('qustody/auth/v2');
-const SESSION_CONTEXT = new TextEncoder().encode('qustody/session/v1');
+export const AUTH_CONTEXT = new TextEncoder().encode('qustody/auth/v2');
+export const SESSION_CONTEXT = new TextEncoder().encode('qustody/session/v1');
 
 export function seedPath(name) {
   return join(homedir(), '.config', 'qustody', name);
@@ -33,21 +33,29 @@ export function pqKeyScVal(publicKey) {
 }
 
 /**
- * The account signature, from the main key or from session `sessionId`. Both sign the Soroban
- * payload followed by the account address; a session also appends its id (u32, big-endian)
- * and uses its own FIPS 204 context, so neither can pass for the other.
+ * The bytes __check_auth verifies: the Soroban payload followed by the account address (its
+ * ScVal XDR) and, for session `sessionId`, the id as a big-endian u32. test/signer.test.mjs
+ * checks this against the vectors the contract's own tests verify.
  */
-function accountSignature({ account, seed, sessionId }) {
-  const { secretKey } = ml_dsa65.keygen(seed);
-  const addressXdr = new Address(account).toScVal().toXDR();
-  return (payload) => {
-    if (sessionId === undefined) {
-      const msg = Buffer.concat([Buffer.from(payload), addressXdr]);
-      return mlDsa65(ml_dsa65.sign(msg, secretKey, { context: AUTH_CONTEXT }));
-    }
+export function signedMessage(payload, account, sessionId) {
+  const parts = [Buffer.from(payload), new Address(account).toScVal().toXDR()];
+  if (sessionId !== undefined) {
     const id = Buffer.alloc(4);
     id.writeUInt32BE(sessionId);
-    const msg = Buffer.concat([Buffer.from(payload), addressXdr, id]);
+    parts.push(id);
+  }
+  return Buffer.concat(parts);
+}
+
+/**
+ * The account signature, from the main key or from session `sessionId`. A session signs its
+ * id too and uses its own FIPS 204 context, so neither can pass for the other.
+ */
+export function accountSignature({ account, seed, sessionId }) {
+  const { secretKey } = ml_dsa65.keygen(seed);
+  return (payload) => {
+    const msg = signedMessage(payload, account, sessionId);
+    if (sessionId === undefined) return mlDsa65(ml_dsa65.sign(msg, secretKey, { context: AUTH_CONTEXT }));
     const sig = ml_dsa65.sign(msg, secretKey, { context: SESSION_CONTEXT });
     // AccountSignature::Session(SessionSignature { id, sig }): struct fields as a sorted map.
     const fields = xdr.ScVal.scvMap([
