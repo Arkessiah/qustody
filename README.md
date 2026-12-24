@@ -106,14 +106,14 @@ This was checked as a judge would: a fresh clone from GitHub, no keys on the mac
 cd agent && pnpm install && pnpm demo
 ```
 
-No wallet, keys or test funds needed. It runs the MCP server with a session key of the demo account that is **published on purpose** ([`agent/demo/judge-agent.seed`](agent/demo/judge-agent.seed)): the account lets that key move at most 0.10 USDC per payment and 0.25 USDC a day, only to the paid API's account, for 60 days from 2026-12-23. Anyone holding it can do no more, which is the point. The demo:
+No wallet, keys or test funds needed. It runs the MCP server with a session key of the demo account that is **published on purpose** ([`agent/demo/judge-agent.seed`](agent/demo/judge-agent.seed)): the account lets that key move at most 0.10 USDC per payment and 2 USDC a day, only to the paid API's account, for 60 days from 2026-12-24. Anyone holding it can do no more, which is the point. The demo:
 
 1. reads the account and the agent's limits;
 2. pays the live x402 API 0.05 USDC, signing with the agent's own ML-DSA key (a real testnet transaction, linked in the output);
 3. is asked to pay 1 USDC and declines: over its cap;
 4. acts as a rogue agent that skips that check and signs a 0.50 USDC payment anyway: the account contract refuses it in `__check_auth` with `Error(Contract, #6)` OutOfScope. This step only simulates, so nothing is sent.
 
-If the day's 0.25 USDC has already been spent, step 2 is refused by the daily budget instead: that is the same limit at work.
+If the day's 2 USDC has already been spent, step 2 is refused by the daily budget instead: that is the same limit at work.
 
 ### Walkthrough for judges
 

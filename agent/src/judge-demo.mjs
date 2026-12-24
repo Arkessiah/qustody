@@ -5,7 +5,7 @@
 //
 // It drives the MCP server the way an agent would, with a session key of the demo account that
 // is published on purpose (demo/judge-agent.seed). Publishing it is safe, and that is the point:
-// the account lets this key move at most 0.10 USDC per payment and 0.25 USDC a day, only to the
+// the account lets this key move at most 0.10 USDC per payment and 2 USDC a day, only to the
 // paid API's account, until it expires. Anyone holding the key can do no more than that.
 import { readFileSync } from 'node:fs';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -15,7 +15,7 @@ import { authorizer } from './signer.mjs';
 
 const SITE = 'https://qustody-site.vercel.app';
 const ACCOUNT = 'CCQKIVIZ76U2GE55K5ESJ227VSRR5CFZIR4EGRXCBX22NDRWEXAF4YFR'; // the demo account
-const SESSION_ID = 0;
+const SESSION_ID = 1;
 const SEED_FILE = new URL('../demo/judge-agent.seed', import.meta.url).pathname;
 const USDC = 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA'; // Circle testnet USDC
 const SELLER = 'GD7NL4VGMHTTMLICSPSEOJXZRJRFDWOQ47BFNDM2WDMHVX43J5NXXNPR'; // the paid API's account, the only allowed recipient
