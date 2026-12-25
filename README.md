@@ -20,6 +20,7 @@ Made by **[Arkessiah](https://github.com/Arkessiah)** for [Stellar Hacks: Full O
 | Demo video (2:57) | https://vimeo.com/1257469172 |
 | Code | this repository (contracts, wallet, agent, scripts) and [qustody-site](https://github.com/Arkessiah/qustody-site) (website, hosted wallet, relay, paid API, self-healing) |
 | Paid APIs for agents (x402) | [`/api/paid/pq-brief`](https://qustody-site.vercel.app/api/paid/pq-brief) (0.05 USDC) and [`/api/paid/pq-report`](https://qustody-site.vercel.app/api/paid/pq-report) (1 USDC) |
+| Quantum exposure check | https://qustody-site.vercel.app/en/exposure: since when any Stellar account's key has been public, mainnet or testnet |
 | Live testnet status | [`/api/heal`](https://qustody-site.vercel.app/api/heal) |
 | Factory on testnet | [`CCZ5AZSLQY2ZH47MWBAH3JLFRUFVPYJX5YPSQEEXLEBAIY5QCYJ3GMPI`](https://stellar.expert/explorer/testnet/contract/CCZ5AZSLQY2ZH47MWBAH3JLFRUFVPYJX5YPSQEEXLEBAIY5QCYJ3GMPI) |
 | Demo account on testnet | [`CCQKIVIZ76U2GE55K5ESJ227VSRR5CFZIR4EGRXCBX22NDRWEXAF4YFR`](https://stellar.expert/explorer/testnet/contract/CCQKIVIZ76U2GE55K5ESJ227VSRR5CFZIR4EGRXCBX22NDRWEXAF4YFR) |
@@ -73,6 +74,14 @@ Verifying ML-DSA signatures on-chain is Stellar's own work: it is the first stag
 **How it compares.** OpenZeppelin's smart accounts for Stellar, which the Smart Account Kit uses, are a general framework: signatures are checked by separate verifier contracts and spending limits are policy contracts attached to rules, so a post-quantum verifier can be one signer next to passkeys and classical keys. Qustody is narrower on purpose. ML-DSA is built into the account's own `__check_auth` and is its only authority: no admin, no classical fallback, no verifier contract to trust. An agent's limits are part of that same check, the agent's own key is post-quantum too, and the agent side comes ready to use, with an MCP server that pays x402 APIs within those limits.
 
 Other Stellar wallets already offer an ML-DSA signer next to passkeys (Latch, Manatee, Nido), and another project gives AI agents capped, revocable session keys under a passkey-approved treasury. What Qustody puts together is an account with no classical key at all, whose agents sign with post-quantum keys as well.
+
+## Quantum exposure check
+
+[qustody-site.vercel.app/en/exposure](https://qustody-site.vercel.app/en/exposure) takes any Stellar address, mainnet or testnet, and shows since when its Ed25519 public key has been on the ledger, which keys can sign for the account (with their weights and the weight a payment needs) and its balances. Try Circle's USDC issuer, one click on the page: public since 19 January 2021, master key disabled, four Ed25519 signers with two needed.
+
+- **The date** comes from the account's starting sequence number, which encodes the ledger it was created in (`sequence >> 32`), and from that ledger's close time in Stellar's public history archive. SDF's Horizon keeps only about a year of history, so it cannot date an older account; the archive goes back to the first ledger. Checked against Stellar Expert's creation time for this project's testnet account: same second.
+- **Privacy:** the address goes from the browser to Horizon only. The site's `/api/ledger-time` receives a ledger number, never an address, and nothing is stored or put in the URL.
+- **Facts only:** no risk score, no date for a quantum computer, no prices. It ends with a link to try a post-quantum account on testnet, and a note not to move mainnet funds to Qustody.
 
 ## How to run
 
@@ -233,6 +242,7 @@ The first account deployed after a new account Wasm is uploaded costs much more 
 - **Contracts: 67 tests** (`cargo test`): the ML-DSA probe against vectors at all three levels; the account's main-key path, rotation, upgrade guard and every session-scope rule (caps, budgets and windows, recipients, expiry, revocation, refusing any call to the account itself, replay across sessions and accounts); the factory's address derivation and deployment.
 - **Wallet: 21 tests** (`pnpm test` in `wallet/`): amounts, the encrypted vault, the authorization and rotation messages checked against the contract's own signature vectors, and the agent scope encoding checked against the `SessionScope` struct read from the contract's source.
 - **Agent: 7 tests** (`pnpm test` in `agent/`): the signer's main-key and session messages against the same vectors (so the wallet, the agent and the scripts provably sign the bytes `__check_auth` verifies), the session id encoding, and the shape of the signature value the contract decodes.
+- **Website: 25 tests** (`pnpm test` in [qustody-site](https://github.com/Arkessiah/qustody-site)): the address derivation the self-healing relies on, the relay policy, secret handling, and the exposure check (address parsing, creation ledger, and reading a ledger's close time from a real history archive file).
 - **CI** on every push ([workflow](.github/workflows/ci.yml)): `cargo fmt --check`, the contract build, a byte-for-byte check of the built Wasm against what runs on testnet, the 67 tests and `cargo clippy -D warnings`; the wallet's tests and build; the agent's tests; and a check that the agent and client modules install from their lockfiles and parse. Actions are pinned by commit and the workflow only reads the repository. The website has its own CI ([qustody-site](https://github.com/Arkessiah/qustody-site)).
 - **End to end on testnet**: the walkthrough above in Chromium and WebKit, the MCP agent paying the live API, the on-ledger refusals and the self-healing path, each with the transactions linked in this README.
 - **Reproducible build**: with the pinned Rust ([`rust-toolchain.toml`](rust-toolchain.toml), 1.100.1) and Stellar CLI 30.0.1, `stellar contract build` produces the account Wasm `835bd5bd…94fd` and the factory Wasm `b73f70ba…19b1` that run on testnet, so the code here is the code that runs. CI checks it against [`contracts/wasm.sha256`](contracts/wasm.sha256) on every push.
@@ -317,6 +327,7 @@ Everything here was built during the hackathon, from 2026-12-20 to the deadline;
 - **21 Dec:** the custody account, the factory, the wallet, rotation, USDC, then session keys for agents, the MCP server and the paid x402 API; two security reviews, with their fixes; the first version of the website.
 - **22 Dec:** the website in English and Spanish, wallet polish (guided tour, progress bar, full address with copy), and the demo video.
 - **23 Dec:** contracts that restore themselves after a testnet reset, a clean-clone test, a review of the whole repository, CI hardening and the archived evidence.
+- **24–25 Dec:** the repositories made public and the submission; a higher daily budget for the demo agent; `pnpm mcp:config` and an Agent Skill so any MCP assistant can pay with the demo session; the quantum exposure check; and the comparison with related work.
 
 **The parts:** Soroban contracts in Rust (`contracts/`); the wallet in React and TypeScript (`wallet/`); the agent side, an MCP server that pays over x402 (`agent/`); terminal scripts (`client/`); and the website on Next.js and Vercel, which hosts the wallet, the relay, the paid API and the self-healing endpoint ([qustody-site](https://github.com/Arkessiah/qustody-site)).
 
