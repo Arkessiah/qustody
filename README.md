@@ -77,7 +77,7 @@ Other Stellar wallets already offer an ML-DSA signer next to passkeys (Latch, Ma
 
 ## Quantum exposure check
 
-[qustody-site.vercel.app/en/exposure](https://qustody-site.vercel.app/en/exposure) takes any Stellar address, mainnet or testnet, and shows since when its Ed25519 public key has been on the ledger, which keys can sign for the account (with their weights and the weight a payment needs) and its balances. Try Circle's USDC issuer, one click on the page: public since 19 January 2021, master key disabled, four Ed25519 signers with two needed.
+[qustody-site.vercel.app/en/exposure](https://qustody-site.vercel.app/en/exposure) takes any Stellar address, mainnet or testnet, and shows since when its Ed25519 public key has been on the ledger, which keys can sign for the account (with their weights and the weight a payment needs) and its balances. Try Circle's USDC issuer, one click on the page: on the ledger since 19 January 2021, its own key disabled, and four Ed25519 keys sign for it, any two of them enough for a payment.
 
 - **The date** comes from the account's starting sequence number, which encodes the ledger it was created in (`sequence >> 32`), and from that ledger's close time in Stellar's public history archive. SDF's Horizon keeps only about a year of history, so it cannot date an older account; the archive goes back to the first ledger. Checked against Stellar Expert's creation time for this project's testnet account: same second.
 - **Privacy:** the address goes from the browser to Horizon only. The site's `/api/ledger-time` receives a ledger number, never an address, and nothing is stored or put in the URL.
