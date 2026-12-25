@@ -119,6 +119,18 @@ No wallet, keys or test funds needed. It runs the MCP server with a session key 
 
 If the day's 2 USDC has already been spent, step 2 is refused by the daily budget instead: that is the same limit at work.
 
+### Use it from your own AI assistant
+
+The same demo session works in any MCP client. From `agent/`, after `pnpm install`:
+
+```sh
+pnpm mcp:config
+```
+
+It prints a `claude mcp add …` command for Claude Code and the `mcpServers` JSON for Claude Desktop, Cursor or any other MCP client, with this checkout's absolute paths. Then ask the assistant in plain words, for example *"Check my Qustody account, then pay for https://qustody-site.vercel.app/api/paid/pq-brief"*: it calls `account_status`, pays 0.05 USDC with the agent's ML-DSA key and links the transaction. Asked to buy the 1 USDC report, it declines: the session's cap is 0.10 USDC per payment. Tested with Claude Code on 2026-12-25: [`cac1a117…`](https://stellar.expert/explorer/testnet/tx/cac1a117555e11836687fe3141dc111185d2b736c982fc34d8793b56957e0470) is the payment it made.
+
+[`agent/skills/qustody-payments/SKILL.md`](agent/skills/qustody-payments/SKILL.md) is an Agent Skill for the assistant: what the two tools do, how to set `max_usdc`, and what each refusal means (`#4` revoked, `#5` expired, `#6` out of scope, `#7` over budget).
+
 ### Walkthrough for judges
 
 The wallet has a **Tour** button that walks through each area, and every button explains itself on hover or keyboard focus. A bar at the top tracks the account from key to first payment and shows what is running at that moment (for example "Transfer · 3/6 Payload").
@@ -262,6 +274,10 @@ Superseded versions remain on testnet but the clients no longer sign for them: v
 - After a testnet reset, balances, agent keys and USDC are not restored (see [Testnet resets](#testnet-resets-contracts-that-restore-themselves)).
 - Exporting the key in a standard format (RFC 9964, JOSE/COSE) is planned, not built.
 
+### Next: agents that delegate to sub-agents (designed, not built)
+
+An agent that runs other agents should be able to hand each one a narrower key of its own, without going back to the owner. The design: a `delegate_session` call that a session key may make on its own account, the one exception to "a session can never call the account", and only to narrow. The contract would check that the child's scope fits inside the parent's: same token, recipients a subset, a cap and expiry no higher, a budget no larger than what the parent has left. The child would store its parent, so its spending also counts against the parent's budget, and `__check_auth` would walk the chain, so revoking a parent cuts off every key below it in one signature. A small fixed depth would bound the cost. Every key in the chain stays ML-DSA. It changes the account contract, so it is left for after the hackathon rather than rushed into the deployed code.
+
 ## Command-line scripts
 
 ```sh
@@ -279,7 +295,7 @@ QUSTODY_FEE_PAYER_SECRET=S... node src/onchain-refusals.mjs budget|revoke --acco
 QUSTODY_ACCOUNT=C... QUSTODY_SESSION_ID=0 node src/mcp-smoke.mjs https://qustody-site.vercel.app/api/paid/pq-brief 0.1
 ```
 
-To use the MCP server from an MCP client, register `node <path>/agent/src/mcp.mjs` with the three `QUSTODY_*` agent variables; the wallet prints that configuration when it creates the session.
+To use the MCP server from an MCP client, register `node <path>/agent/src/mcp.mjs` with the three `QUSTODY_*` agent variables; the wallet prints that configuration when it creates the session, and `pnpm mcp:config` prints it for the demo session.
 
 The test vectors in `contracts/*/test-vectors/` come from fixed public seeds. They are test-only keys: anyone can rebuild the secret key, so never use them for real funds.
 

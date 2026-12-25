@@ -11,12 +11,10 @@ import { readFileSync } from 'node:fs';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { Account, Address, BASE_FEE, Networks, Operation, TransactionBuilder, nativeToScVal, rpc } from '@stellar/stellar-sdk';
+import { DEMO_ACCOUNT as ACCOUNT, DEMO_SEED_FILE as SEED_FILE, DEMO_SESSION_ID as SESSION_ID, MCP_SERVER, demoEnv } from './demo-session.mjs';
 import { authorizer } from './signer.mjs';
 
 const SITE = 'https://qustody-site.vercel.app';
-const ACCOUNT = 'CCQKIVIZ76U2GE55K5ESJ227VSRR5CFZIR4EGRXCBX22NDRWEXAF4YFR'; // the demo account
-const SESSION_ID = 1;
-const SEED_FILE = new URL('../demo/judge-agent.seed', import.meta.url).pathname;
 const USDC = 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA'; // Circle testnet USDC
 const SELLER = 'GD7NL4VGMHTTMLICSPSEOJXZRJRFDWOQ47BFNDM2WDMHVX43J5NXXNPR'; // the paid API's account, the only allowed recipient
 const NETWORK = Networks.TESTNET;
@@ -24,10 +22,10 @@ const NETWORK = Networks.TESTNET;
 const title = (s) => console.log(`\n== ${s}`);
 const text = (r) => r.content.map((c) => c.text).join('\n');
 
-const env = { ...process.env, QUSTODY_ACCOUNT: ACCOUNT, QUSTODY_SESSION_ID: String(SESSION_ID), QUSTODY_SESSION_SEED_FILE: SEED_FILE };
+const env = { ...process.env, ...demoEnv() };
 const client = new Client({ name: 'qustody-judge-demo', version: '1.0.0' });
 await client.connect(
-  new StdioClientTransport({ command: process.execPath, args: [new URL('./mcp.mjs', import.meta.url).pathname], env }),
+  new StdioClientTransport({ command: process.execPath, args: [MCP_SERVER], env }),
 );
 
 title('1. The agent reads its account and its limits (MCP tool account_status)');
