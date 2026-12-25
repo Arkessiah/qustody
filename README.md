@@ -72,7 +72,7 @@ Verifying ML-DSA signatures on-chain is Stellar's own work: it is the first stag
 
 **How it compares.** OpenZeppelin's smart accounts for Stellar, which the Smart Account Kit uses, are a general framework: signatures are checked by separate verifier contracts and spending limits are policy contracts attached to rules, so a post-quantum verifier can be one signer next to passkeys and classical keys. Qustody is narrower on purpose. ML-DSA is built into the account's own `__check_auth` and is its only authority: no admin, no classical fallback, no verifier contract to trust. An agent's limits are part of that same check, the agent's own key is post-quantum too, and the agent side comes ready to use, with an MCP server that pays x402 APIs within those limits.
 
-Other Stellar wallets already offer an ML-DSA signer next to passkeys (Latch, Manatee, Nido), and Eunomia gives AI agents capped, revocable session keys under a passkey-approved treasury. What Qustody puts together is an account with no classical key at all, whose agents sign with post-quantum keys as well.
+Other Stellar wallets already offer an ML-DSA signer next to passkeys (Latch, Manatee, Nido), and another project gives AI agents capped, revocable session keys under a passkey-approved treasury. What Qustody puts together is an account with no classical key at all, whose agents sign with post-quantum keys as well.
 
 ## How to run
 
