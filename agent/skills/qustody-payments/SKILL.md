@@ -31,7 +31,7 @@ The `qustody` MCP server gives you a **session key** of a Qustody account on Ste
 
 ## Setup
 
-From the `agent/` folder of the repository: `pnpm install`, then `pnpm mcp:config` prints the command for Claude Code and the JSON for any other MCP client, with this checkout's absolute paths and the demo session (a key published on purpose, limited to 0.10 USDC per payment and 2 USDC a day, paying only the demo API's account).
+From the `agent/` folder of the repository: `pnpm install`, then `pnpm mcp:config` prints the `mcpServers` configuration for any MCP client, with this checkout's absolute paths and the demo session (a key published on purpose, limited to 0.10 USDC per payment and 2 USDC a day, paying only the demo API's account).
 
 Paid resources on the demo site:
 
