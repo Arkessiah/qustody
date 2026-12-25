@@ -20,7 +20,7 @@ The `qustody` MCP server gives you a **session key** of a Qustody account on Ste
 
 ## When a payment is refused
 
-- **Locally, before signing** ("this request may pay at most …"): the price is above `max_usdc`. Tell the user the price; do not retry with a higher `max_usdc` unless they approve it and it fits the session limits.
+- **Locally, before signing** ("this request may pay at most …"): the price is above the lowest of `max_usdc`, the session's cap per payment and what is left of its budget. Tell the user the price. Retry with a higher `max_usdc` only if they approve it and it still fits `maxPerPayment` and `remaining`; above the cap, no `max_usdc` will help.
 - **By the account contract** (`Error(Contract, #N)`): the payment is outside the session's scope.
   - `#4`: no such session: it was revoked (or never existed).
   - `#5`: the session expired.

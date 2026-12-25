@@ -15,6 +15,7 @@
 //
 // The fee payer submits directly: a relayer would re-simulate and, rightly, refuse to send.
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Account, Address, BASE_FEE, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, rpc, xdr } from '@stellar/stellar-sdk';
 import { authorizer, loadSeed } from './signer.mjs';
@@ -90,7 +91,7 @@ if (mode === 'budget') {
   const amount = Number(args.amount);
   const payment = await prepare(source, amount);
   console.error('prepared a valid payment; revoking the session with the main key…');
-  execFileSync(process.execPath, [new URL('./admin.mjs', import.meta.url).pathname, 'revoke', '--account', args.account, '--id', String(sessionId)], {
+  execFileSync(process.execPath, [fileURLToPath(new URL('./admin.mjs', import.meta.url)), 'revoke', '--account', args.account, '--id', String(sessionId)], {
     stdio: ['ignore', 'inherit', 'inherit'],
   });
   results.push(await submit(`payment of ${amount} (prepared before the session was revoked)`, payment));
